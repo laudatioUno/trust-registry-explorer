@@ -182,7 +182,6 @@ function mapHttp(string $url, ?string $postBody, array $headers, int $timeout = 
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     if ($errNo !== 0) {
         throw new RuntimeException("curl error $errNo: $err");
@@ -260,7 +259,7 @@ function mapBfsParse(string $xml): ?array
             return null;
         }
         $node = $nodes->item(0);
-        $v = $node === null ? '' : trim($node->textContent);
+        $v = $node instanceof DOMNode ? trim($node->textContent) : '';
         return $v === '' ? null : $v;
     };
 
@@ -272,7 +271,7 @@ function mapBfsParse(string $xml): ?array
             return null;
         }
         $node = $nodes->item(0);
-        $v = $node === null ? '' : trim($node->textContent);
+        $v = $node instanceof DOMNode ? trim($node->textContent) : '';
         return $v === '' ? null : $v;
     };
     $best = null;
@@ -280,6 +279,9 @@ function mapBfsParse(string $xml): ?array
     $addressNodes = $xp->query("//*[local-name()='address']");
     if ($addressNodes !== false) {
         foreach ($addressNodes as $node) {
+            if (!$node instanceof DOMNode) {
+                continue;
+            }
             $score = ($fieldIn($node, 'street') !== null ? 1 : 0)
                 + (strtoupper((string) $fieldIn($node, 'addressCategory')) === 'LEGAL' ? 2 : 0);
             if ($score > $bestScore) {

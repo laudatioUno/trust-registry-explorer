@@ -4,7 +4,12 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": ">=8.3"
+        "php": ">=8.3",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*"
     },
     "require-dev": {
         "vimeo/psalm": "^7.0"

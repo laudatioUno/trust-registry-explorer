@@ -85,7 +85,7 @@ if (($argv[1] ?? '') === '--uid-test') {
         if ($parsed !== null) {
             $trace = [];
             $geo = mapGeocode($parsed, (string) ($mapCfg['geocoder_endpoint'] ?? ''), (string) ($mapCfg['precision'] ?? 'exact'), $trace);
-            cliPrint("--- geocoder ---\n" . implode("\n", $trace) . "\n");
+            cliPrint("--- geocoder ---\n" . implode("\n", $trace ?? []) . "\n");
             cliPrint("--- coordinates ---\n" . (string) json_encode($geo, JSON_PRETTY_PRINT) . "\n");
         }
     } catch (Throwable $e) {
