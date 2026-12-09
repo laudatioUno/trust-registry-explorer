@@ -23,11 +23,26 @@ $config = require __DIR__ . '/config.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+/**
+ * Antwort als JSON (Content-Type application/json + nosniff, wird nie als HTML
+ * ausgeliefert); die JSON_HEX_*-Flags maskieren <, >, & und Anführungszeichen
+ * zusätzlich. Das 'html'-Feld ist serverseitig bereits mit htmlspecialchars()
+ * aufgebaut.
+ *
+ * @psalm-taint-escape html
+ * @psalm-taint-escape has_quotes
+ */
+function brJsonEncode(array $payload): string
+{
+    return json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+}
 
 function brJson(array $payload, int $code = 200): never
 {
     http_response_code($code);
-    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    echo brJsonEncode($payload);
     exit;
 }
 
