@@ -2173,6 +2173,18 @@ function baseRegistryPrettyRaw(string $raw): string
     return implode("\n\n", $out);
 }
 
+/**
+ * Liefert die URL nur, wenn sie ein http(s)-Link ist, sonst '#'. Für href-Attribute
+ * mit Adressen, die aus Konfiguration + Eingabe zusammengesetzt werden: so kann
+ * nie ein javascript:- oder data:-Schema als Link ausgegeben werden.
+ *
+ * @psalm-taint-escape url_scheme
+ */
+function safeHttpHref(?string $url): string
+{
+    return $url !== null && preg_match('#^https?://[^\s/]#i', $url) === 1 ? $url : '#';
+}
+
 /** Rohantwort-Block mit Kopieren/Öffnen-Aktionen. */
 function renderBaseRegistryRaw(array $res, bool $withHeading = true): string
 {
@@ -2181,7 +2193,7 @@ function renderBaseRegistryRaw(array $res, bool $withHeading = true): string
         . ($withHeading ? '<h4>' . htmlspecialchars(t('base.section.raw')) . '</h4>' : '<span></span>')
         . '<span class="br-raw-actions">'
         . '<button type="button" class="br-btn" data-br-copy>' . htmlspecialchars(t('base.copy')) . '</button>'
-        . ($res['url'] !== null ? '<a class="br-link" href="' . htmlspecialchars($res['url']) . '" target="_blank" rel="noopener">' . htmlspecialchars(t('base.open_jsonl')) . ' &#8599;</a>' : '')
+        . ($res['url'] !== null ? '<a class="br-link" href="' . htmlspecialchars(safeHttpHref($res['url'])) . '" target="_blank" rel="noopener">' . htmlspecialchars(t('base.open_jsonl')) . ' &#8599;</a>' : '')
         . '</span></div>'
         . '<pre class="br-raw">' . htmlspecialchars(baseRegistryPrettyRaw((string) $res['raw'])) . '</pre>'
         . '</div>';
@@ -2279,7 +2291,7 @@ function renderBaseRegistrySearchPanel(array $results, ?string $entityName): str
             $title = ($count === 1 && $entityName !== null) ? $entityName : baseRegistryShorten((string) $res['uuid']);
             $html .= '<div class="br-actions">'
                 . '<button type="button" class="br-btn br-btn-outline" data-br-dialog-open="' . htmlspecialchars($dialogId) . '">' . htmlspecialchars(t('base.view_log')) . '</button>'
-                . '<a class="br-link" href="' . htmlspecialchars((string) $res['url']) . '" target="_blank" rel="noopener">' . htmlspecialchars(t('base.open_jsonl')) . ' &#8599;</a>'
+                . '<a class="br-link" href="' . htmlspecialchars(safeHttpHref((string) $res['url'])) . '" target="_blank" rel="noopener">' . htmlspecialchars(t('base.open_jsonl')) . ' &#8599;</a>'
                 . '</div>';
             $dialogs .= renderBaseRegistryDialog($res, $dialogId, $title);
         }
