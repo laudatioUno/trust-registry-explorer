@@ -24,7 +24,17 @@ function i18nDetectLanguage(): string
 {
     $requested = $_GET['lang'] ?? null;
     if (is_string($requested) && in_array($requested, I18N_SUPPORTED, true)) {
-        setcookie(I18N_COOKIE, $requested, time() + 60 * 60 * 24 * 365, '/');
+        // Secure-Flag, sobald die Seite über HTTPS ausgeliefert wird (auch hinter einem
+        // Proxy/Load-Balancer mit X-Forwarded-Proto); nur lokal über http bleibt es aus.
+        $https = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && $_SERVER['HTTPS'] !== 'off')
+            || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        setcookie(I18N_COOKIE, $requested, [
+            'expires'  => time() + 60 * 60 * 24 * 365,
+            'path'     => '/',
+            'secure'   => $https,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         $params = $_GET;
         unset($params['lang']);
         $query = http_build_query($params);
