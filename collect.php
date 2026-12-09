@@ -83,7 +83,9 @@ if (($argv[1] ?? '') === '--uid-test') {
         $parsed = mapBfsParse($xml);
         cliPrint("--- parsed ---\n" . (string) json_encode($parsed, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n");
         if ($parsed !== null) {
-            $geo = mapGeocode($parsed, (string) ($mapCfg['geocoder_endpoint'] ?? ''), (string) ($mapCfg['precision'] ?? 'exact'));
+            $trace = [];
+            $geo = mapGeocode($parsed, (string) ($mapCfg['geocoder_endpoint'] ?? ''), (string) ($mapCfg['precision'] ?? 'exact'), $trace);
+            cliPrint("--- geocoder ---\n" . implode("\n", $trace) . "\n");
             cliPrint("--- coordinates ---\n" . (string) json_encode($geo, JSON_PRETTY_PRINT) . "\n");
         }
     } catch (Throwable $e) {
