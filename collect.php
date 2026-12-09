@@ -58,15 +58,22 @@ function cliPrint(string $text): void
      */
     $out = $text;
     echo $out;
+    // Viele Hoster bieten keine Shell, nur ein Cron-Panel: die Ausgabe landet
+    // deshalb zusätzlich in storage/collect.log (per FTP/Dateimanager lesbar).
+    $dir = __DIR__ . '/storage';
+    if (is_dir($dir)) {
+        @file_put_contents($dir . '/collect.log', $out, FILE_APPEND | LOCK_EX);
+    }
 }
 
 // Diagnose: php collect.php --uid-test CHE-123.456.789
+// (ohne Shell: als einmaligen Cronjob im Hosting-Panel eintragen; Ausgabe steht danach in storage/collect.log)
 // Fragt EINE UID beim BFS ab und zeigt Roh-XML, gelesene Adresse und Koordinaten
 // (ohne in die Datenbank zu schreiben) — zum Prüfen der Schnittstelle auf dem Server.
 if (($argv[1] ?? '') === '--uid-test') {
     $digits = mapNormalizeUid($argv[2] ?? '');
     if ($digits === null) {
-        fwrite(STDERR, "Ungültige UID (Format CHE-123.456.789, Prüfziffer wird kontrolliert).\n");
+        cliPrint("Ungültige UID (Format CHE-123.456.789, Prüfziffer wird kontrolliert).\n");
         exit(2);
     }
     $mapCfg = is_array($config['map'] ?? null) ? $config['map'] : [];
@@ -80,7 +87,7 @@ if (($argv[1] ?? '') === '--uid-test') {
             cliPrint("--- coordinates ---\n" . (string) json_encode($geo, JSON_PRETTY_PRINT) . "\n");
         }
     } catch (Throwable $e) {
-        fwrite(STDERR, 'ERROR: ' . $e->getMessage() . "\n");
+        cliPrint('ERROR: ' . $e->getMessage() . "\n");
         exit(1);
     }
     exit(0);
