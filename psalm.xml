@@ -28,5 +28,7 @@
         <file name="lang.php"/>
         <file name="ui_extras.php"/>
         <file name="result_view.php"/>
+        <file name="map_data.php"/>
+        <file name="map.php"/>
     </projectFiles>
 </psalm>
