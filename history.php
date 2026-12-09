@@ -205,6 +205,7 @@ try {
     <div class="top-nav">
         <a href="index.php">Explorer</a>
         <a href="history.php" class="active">History</a>
+        <a href="map.php"><?= htmlspecialchars(t('nav.map')) ?></a>
         <a href="<?= htmlspecialchars($config['docs']['overview_url']) ?>" class="docs-link" target="_blank" rel="noopener">📖 Docs</a>
         <div class="lang-switch" role="group" aria-label="<?= htmlspecialchars(t('nav.lang_toggle_aria')) ?>">
             <a href="<?= htmlspecialchars(langSwitchUrl('de')) ?>" class="lang-btn<?= currentLang() === 'de' ? ' active' : '' ?>">DE</a>

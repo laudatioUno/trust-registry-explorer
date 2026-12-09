@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.8',
+    'version'  => '1.2.9',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -219,6 +219,32 @@ $config = [
     // der als "Spec"-Button in der Toolbar neben "Refresh" erscheint.
     'docs' => [
         'overview_url' => 'https://swiyu-admin-ch.github.io/introduction/#trust-in-the-swiyu-ecosystem',
+    ],
+
+    // Karte (Tab "Karte"): Orte der idTS-Einträge, ermittelt über die UID
+    // (registry_ids, type=UID) aus dem öffentlichen UID-Register des BFS und
+    // swisstopo-Geocoding. Befüllt vom nächtlichen collect.php.
+    'map' => [
+        'enabled'      => true,
+        // Nur diese Umgebungen (Schlüssel aus 'environments').
+        'environments' => ['PROD', 'INT-PROD'],
+        // 'exact'        = Pin an der Adresse aus dem UID-Register (Strasse + Nr.)
+        // 'municipality' = nur Ortsmittelpunkt (PLZ/Ort), keine Strassenadresse
+        // Fehlt die Strasse, gilt immer der Ortsmittelpunkt.
+        'precision'    => 'exact',
+        // Eine UID wird nur einmal abgefragt und erst nach so vielen Tagen erneut
+        // (Adressänderungen); nicht gefundene UIDs nach 'retry_not_found_days'.
+        'refresh_days'         => 90,
+        'retry_not_found_days' => 7,
+        // Pause zwischen zwei BFS-Abfragen (Millisekunden), schont das Abfragelimit.
+        'pause_ms'     => 250,
+        // BFS UID PublicServices (SOAP). Test-System: https://www.uid-wse-a.admin.ch/V5.0/PublicServices.svc
+        'bfs_endpoint'      => 'https://www.uid-wse.admin.ch/V5.0/PublicServices.svc',
+        // swisstopo Geocoding (kostenlos, kein Schlüssel).
+        'geocoder_endpoint' => 'https://api3.geo.admin.ch/rest/services/ech/SearchServer',
+        // Kartenkacheln (OpenStreetMap) und Attribution.
+        'tile_url'          => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        'tile_attribution'  => '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     ],
 
     // History-Feature: Ablage der nächtlich per Cronjob (collect.php)

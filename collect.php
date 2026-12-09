@@ -44,7 +44,54 @@ if (PHP_SAPI !== 'cli') {
 // Keys/base_url/path), aber config.php muss trotzdem fehlerfrei laden.
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
+require __DIR__ . '/map_data.php';
 $config = require __DIR__ . '/config.php';
+
+/**
+ * Reine CLI-Ausgabe (kein HTML) — wie in logLine() als Taint-sicher markiert.
+ */
+function cliPrint(string $text): void
+{
+    /**
+     * @psalm-taint-escape html
+     * @psalm-taint-escape has_quotes
+     */
+    $out = $text;
+    echo $out;
+    // Viele Hoster bieten keine Shell, nur ein Cron-Panel: die Ausgabe landet
+    // deshalb zusätzlich in storage/collect.log (per FTP/Dateimanager lesbar).
+    $dir = __DIR__ . '/storage';
+    if (is_dir($dir)) {
+        @file_put_contents($dir . '/collect.log', $out, FILE_APPEND | LOCK_EX);
+    }
+}
+
+// Diagnose: php collect.php --uid-test CHE-123.456.789
+// (ohne Shell: als einmaligen Cronjob im Hosting-Panel eintragen; Ausgabe steht danach in storage/collect.log)
+// Fragt EINE UID beim BFS ab und zeigt Roh-XML, gelesene Adresse und Koordinaten
+// (ohne in die Datenbank zu schreiben) — zum Prüfen der Schnittstelle auf dem Server.
+if (($argv[1] ?? '') === '--uid-test') {
+    $digits = mapNormalizeUid($argv[2] ?? '');
+    if ($digits === null) {
+        cliPrint("Ungültige UID (Format CHE-123.456.789, Prüfziffer wird kontrolliert).\n");
+        exit(2);
+    }
+    $mapCfg = is_array($config['map'] ?? null) ? $config['map'] : [];
+    try {
+        $xml = mapBfsLookup($digits, (string) ($mapCfg['bfs_endpoint'] ?? ''));
+        cliPrint("--- BFS response ---\n" . $xml . "\n");
+        $parsed = mapBfsParse($xml);
+        cliPrint("--- parsed ---\n" . (string) json_encode($parsed, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n");
+        if ($parsed !== null) {
+            $geo = mapGeocode($parsed, (string) ($mapCfg['geocoder_endpoint'] ?? ''), (string) ($mapCfg['precision'] ?? 'exact'));
+            cliPrint("--- coordinates ---\n" . (string) json_encode($geo, JSON_PRETTY_PRINT) . "\n");
+        }
+    } catch (Throwable $e) {
+        cliPrint('ERROR: ' . $e->getMessage() . "\n");
+        exit(1);
+    }
+    exit(0);
+}
 
 $dbPath  = $config['history']['db_path'] ?? __DIR__ . '/storage/history.sqlite';
 $logPath = __DIR__ . '/storage/collect.log';
@@ -105,4 +152,18 @@ foreach ($config['environments'] as $envKey => $envCfg) {
 }
 
 logLine($logPath, "Fertig: $total Kombinationen verarbeitet, $errors Fehler.");
+
+// Karte (Issue #173): neue Firmen mit UID lokalisieren. Eigene Fehlerzählung,
+// damit ein BFS-Problem den Exit-Code der History nicht verfälscht (es wird
+// trotzdem geloggt und am Ende mit Exit 1 gemeldet).
+$mapErrors = 0;
+try {
+    $mapErrors = mapCollect($pdo, $config, static function (string $line) use ($logPath): void {
+        logLine($logPath, $line);
+    });
+} catch (Throwable $e) {
+    $mapErrors = 1;
+    logLine($logPath, '[map] FATAL: ' . $e->getMessage());
+}
+$errors += $mapErrors;
 exit($errors > 0 ? 1 : 0);
