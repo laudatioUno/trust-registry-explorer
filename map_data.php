@@ -182,7 +182,6 @@ function mapHttp(string $url, ?string $postBody, array $headers, int $timeout = 
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     if ($errNo !== 0) {
         throw new RuntimeException("curl error $errNo: $err");
@@ -260,15 +259,48 @@ function mapBfsParse(string $xml): ?array
             return null;
         }
         $node = $nodes->item(0);
-        $v = $node === null ? '' : trim($node->textContent);
+        $v = $node instanceof DOMNode ? trim($node->textContent) : '';
         return $v === '' ? null : $v;
     };
 
-    $zip = $first('swissZipCode');
-    $town = $first('town');
-    $street = $first('street');
-    $house = $first('houseNumber');
-    // Postfach-Adressen haben keine Strasse: dann zählt nur der Ort.
+    // Mehrere Adressen möglich (LEGAL, POBOX, …): bevorzugt die LEGAL-Adresse,
+    // sonst die erste mit Strasse, sonst die erste.
+    $fieldIn = static function (DOMNode $ctx, string $localName) use ($xp): ?string {
+        $nodes = $xp->query("(.//*[local-name()='" . $localName . "'])[1]", $ctx);
+        if ($nodes === false || $nodes->length === 0) {
+            return null;
+        }
+        $node = $nodes->item(0);
+        $v = $node instanceof DOMNode ? trim($node->textContent) : '';
+        return $v === '' ? null : $v;
+    };
+    $best = null;
+    $bestScore = -1;
+    $addressNodes = $xp->query("//*[local-name()='address']");
+    if ($addressNodes !== false) {
+        foreach ($addressNodes as $node) {
+            if (!$node instanceof DOMNode) {
+                continue;
+            }
+            $score = ($fieldIn($node, 'street') !== null ? 1 : 0)
+                + (strtoupper((string) $fieldIn($node, 'addressCategory')) === 'LEGAL' ? 2 : 0);
+            if ($score > $bestScore) {
+                $best = $node;
+                $bestScore = $score;
+            }
+        }
+    }
+    if ($best !== null) {
+        $zip = $fieldIn($best, 'swissZipCode');
+        $town = $fieldIn($best, 'town');
+        $street = $fieldIn($best, 'street');
+        $house = $fieldIn($best, 'houseNumber');
+    } else {
+        $zip = $first('swissZipCode');
+        $town = $first('town');
+        $street = $first('street');
+        $house = $first('houseNumber');
+    }
     $legal = $first('organisationLegalName') ?? $first('legalName') ?? $first('organisationName');
 
     return [
@@ -300,18 +332,18 @@ function mapInSwitzerland(mixed $lat, mixed $lon): ?array
 }
 
 /**
- * Eine Suche beim swisstopo SearchServer. Liefert das erste Resultat mit
- * plausiblen Koordinaten (oder null) samt seinem Label.
+ * Eine Suche beim swisstopo SearchServer. Liefert die Treffer (max. $limit) mit
+ * plausiblen Koordinaten, jeweils mit Label (HTML entfernt).
  *
- * @return array{lat: float, lon: float, label: string}|null
+ * @return list<array{lat: float, lon: float, label: string}>
  */
-function mapGeoSearch(string $endpoint, string $text, string $origins): ?array
+function mapGeoSearch(string $endpoint, string $text, string $origins, int $limit = 1): array
 {
     $url = $endpoint . '?' . http_build_query([
         'searchText' => $text,
         'type'       => 'locations',
         'origins'    => $origins,
-        'limit'      => 1,
+        'limit'      => $limit,
         'sr'         => 4326,
     ]);
     $res = mapHttp($url, null, ['Accept: application/json']);
@@ -319,27 +351,51 @@ function mapGeoSearch(string $endpoint, string $text, string $origins): ?array
         throw new RuntimeException('Geocoder HTTP ' . $res['code']);
     }
     $json = json_decode($res['body'], true);
-    if (!is_array($json) || !isset($json['results'][0]['attrs']) || !is_array($json['results'][0]['attrs'])) {
-        return null;
+    if (!is_array($json) || !isset($json['results']) || !is_array($json['results'])) {
+        return [];
     }
-    $attrs = $json['results'][0]['attrs'];
-    $pos = mapInSwitzerland($attrs['lat'] ?? null, $attrs['lon'] ?? null);
-    if ($pos === null) {
-        return null;
+    $out = [];
+    foreach ($json['results'] as $result) {
+        if (!is_array($result) || !isset($result['attrs']) || !is_array($result['attrs'])) {
+            continue;
+        }
+        $attrs = $result['attrs'];
+        $pos = mapInSwitzerland($attrs['lat'] ?? null, $attrs['lon'] ?? null);
+        if ($pos === null) {
+            continue;
+        }
+        $label = isset($attrs['label']) && is_string($attrs['label']) ? trim(strip_tags($attrs['label'])) : '';
+        $out[] = $pos + ['label' => $label];
     }
-    $label = isset($attrs['label']) && is_string($attrs['label']) ? strip_tags($attrs['label']) : '';
-    return $pos + ['label' => $label];
+    return $out;
 }
 
 /**
- * Koordinaten zu einer Adresse. Mit Strasse: exakte Adresse (Treffer muss die
- * PLZ enthalten, sonst Verdacht auf falschen Ort). Sonst/als Rückfall: der
- * Ortsmittelpunkt (PLZ, dann Gemeinde).
+ * Passt ein Treffer-Label zum Ort der Adresse? PLZ ODER Ortsname genügt: bei
+ * Adressen mit mehreren PLZ im selben Ort (z.B. Chur 7000/7001) unterscheidet
+ * sich die PLZ des Treffers sonst von der im UID-Register.
+ */
+function mapLabelMatchesPlace(string $label, ?string $zip, ?string $town): bool
+{
+    if ($zip === null && $town === null) {
+        return true;
+    }
+    if ($zip !== null && str_contains($label, $zip)) {
+        return true;
+    }
+    return $town !== null && $town !== '' && mb_stripos($label, $town) !== false;
+}
+
+/**
+ * Koordinaten zu einer Adresse. Mit Strasse: exakte Adresse (der erste Treffer,
+ * dessen Label zum Ort passt, sonst Verdacht auf falschen Ort). Sonst/als
+ * Rückfall: der Ortsmittelpunkt (PLZ, dann Gemeinde).
  *
  * @param array{street: ?string, house_no: ?string, zip: ?string, town: ?string, legal_name?: ?string} $addr
+ * @param list<string>|null $trace Wenn gesetzt: Zeilen für die Diagnose (--uid-test)
  * @return array{lat: float, lon: float, precision: string}|null
  */
-function mapGeocode(array $addr, string $endpoint, string $precision): ?array
+function mapGeocode(array $addr, string $endpoint, string $precision, ?array &$trace = null): ?array
 {
     $zip = $addr['zip'] ?? null;
     $town = $addr['town'] ?? null;
@@ -347,22 +403,33 @@ function mapGeocode(array $addr, string $endpoint, string $precision): ?array
 
     if ($precision !== 'municipality' && $street !== null && ($zip !== null || $town !== null)) {
         $text = trim($street . ' ' . ($addr['house_no'] ?? '') . ' ' . ($zip ?? '') . ' ' . ($town ?? ''));
-        $hit = mapGeoSearch($endpoint, $text, 'address');
-        if ($hit !== null && ($zip === null || str_contains($hit['label'], $zip))) {
-            return ['lat' => $hit['lat'], 'lon' => $hit['lon'], 'precision' => 'address'];
+        $hits = mapGeoSearch($endpoint, $text, 'address', 5);
+        if ($trace !== null) {
+            $trace[] = 'address search "' . $text . '": ' . ($hits === [] ? 'no results' : implode(' | ', array_column($hits, 'label')));
+        }
+        foreach ($hits as $hit) {
+            if (mapLabelMatchesPlace($hit['label'], $zip, $town)) {
+                return ['lat' => $hit['lat'], 'lon' => $hit['lon'], 'precision' => 'address'];
+            }
         }
     }
 
     if ($zip !== null) {
-        $hit = mapGeoSearch($endpoint, $zip . ($town !== null ? ' ' . $town : ''), 'zipcode');
-        if ($hit !== null) {
-            return ['lat' => $hit['lat'], 'lon' => $hit['lon'], 'precision' => 'place'];
+        $hits = mapGeoSearch($endpoint, $zip . ($town !== null ? ' ' . $town : ''), 'zipcode');
+        if ($trace !== null) {
+            $trace[] = 'zipcode search: ' . ($hits === [] ? 'no results' : $hits[0]['label']);
+        }
+        if ($hits !== []) {
+            return ['lat' => $hits[0]['lat'], 'lon' => $hits[0]['lon'], 'precision' => 'place'];
         }
     }
     if ($town !== null) {
-        $hit = mapGeoSearch($endpoint, $town, 'gg25');
-        if ($hit !== null) {
-            return ['lat' => $hit['lat'], 'lon' => $hit['lon'], 'precision' => 'place'];
+        $hits = mapGeoSearch($endpoint, $town, 'gg25');
+        if ($trace !== null) {
+            $trace[] = 'municipality search: ' . ($hits === [] ? 'no results' : $hits[0]['label']);
+        }
+        if ($hits !== []) {
+            return ['lat' => $hits[0]['lat'], 'lon' => $hits[0]['lon'], 'precision' => 'place'];
         }
     }
     return null;
@@ -441,6 +508,44 @@ function mapResolveUid(PDO $pdo, string $digits, array $mapCfg, int $now): strin
         ':ts'         => $now,
     ]);
     return $record['status'];
+}
+
+/**
+ * Versucht für bereits gespeicherte UIDs, die nur auf den Ortsmittelpunkt
+ * kommen, obwohl eine Strasse bekannt ist, erneut die exakte Adresse zu finden
+ * (nur Geocoder, KEINE neue BFS-Abfrage) — z.B. nach einer Verbesserung der
+ * Zuordnung. Gibt die Anzahl verbesserter UIDs zurück.
+ *
+ * @param array<string, mixed> $mapCfg
+ */
+function mapRegeocode(PDO $pdo, array $mapCfg): int
+{
+    if ((string) ($mapCfg['precision'] ?? 'exact') === 'municipality') {
+        return 0;
+    }
+    $rows = $pdo->query("SELECT uid, street, house_no, zip, town FROM map_uid WHERE status = 'ok' AND precision = 'place' AND street IS NOT NULL");
+    if ($rows === false) {
+        return 0;
+    }
+    $upd = $pdo->prepare("UPDATE map_uid SET lat = :lat, lon = :lon, precision = 'address' WHERE uid = :uid");
+    $improved = 0;
+    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        try {
+            $geo = mapGeocode([
+                'street'   => (string) $r['street'],
+                'house_no' => $r['house_no'] !== null ? (string) $r['house_no'] : null,
+                'zip'      => $r['zip'] !== null ? (string) $r['zip'] : null,
+                'town'     => $r['town'] !== null ? (string) $r['town'] : null,
+            ], (string) ($mapCfg['geocoder_endpoint'] ?? ''), 'exact');
+        } catch (RuntimeException) {
+            continue;
+        }
+        if ($geo !== null && $geo['precision'] === 'address') {
+            $upd->execute([':lat' => $geo['lat'], ':lon' => $geo['lon'], ':uid' => (string) $r['uid']]);
+            $improved++;
+        }
+    }
+    return $improved;
 }
 
 /**
@@ -644,6 +749,11 @@ function mapCollect(PDO $pdo, array $config, callable $log): int
             $errors++;
             $log("[map/$envKey] ERROR: " . $e->getMessage());
         }
+    }
+
+    $improved = mapRegeocode($pdo, $mapCfg);
+    if ($improved > 0) {
+        $log("[map] $improved UID(s) upgraded from place centre to exact address");
     }
 
     $due = mapUidsDue($pdo, array_map('strval', array_keys($uidSet)), $mapCfg, $now);
