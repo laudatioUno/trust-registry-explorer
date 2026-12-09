@@ -105,7 +105,7 @@ function assetUrl(string $path): string
     static $cache = [];
     if (!isset($cache[$path])) {
         $file = __DIR__ . '/assets/' . $path;
-        $hash = is_file($file) ? substr((string)md5_file($file), 0, 8) : '';
+        $hash = is_file($file) ? substr((string) hash_file('sha256', $file), 0, 8) : '';
         $cache[$path] = 'assets/' . $path . ($hash !== '' ? '?v=' . $hash : '');
     }
     return $cache[$path];
@@ -648,7 +648,7 @@ function fetchAllEntries(string $envKey, string $baseUrl, array $apiCfg, array $
 
                     $key = isset($entry['jti']) && is_string($entry['jti']) && $entry['jti'] !== ''
                         ? 'jti:' . $entry['jti']
-                        : 'jwt:' . md5((string) $jwt);
+                        : 'jwt:' . hash('sha256', $jwt);
                     if (isset($seen[$key])) {
                         continue;
                     }
