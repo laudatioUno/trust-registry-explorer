@@ -1,5 +1,5 @@
 /*
- * Base-Registry-Frontend (nur index.php).
+ * Base-Registry-Frontend (Inspect und Explorer).
  *
  *  - Spalte "Base Registry" der idTS-Tabelle: jede Zelle (td.br-cell[data-br-did])
  *    lädt ihren Chip ("1 version", "Not found", ...) per fetch() von
@@ -11,7 +11,7 @@
  *  - Kopieren des Rohlogs und einzelner Schlüssel (JWK/PEM) in die Zwischenablage.
  *
  * Konfiguration kommt von index.php:
- *   window.BR_CONFIG = { endpoint: 'base_registry.php', env: 'REF',
+ *   window.BR_CONFIG = { endpoint: 'base_registry.php', env: 'PROD',
  *                        i18n: { loading, unavailable, copied, copyFailed } };
  */
 (function () {
@@ -344,6 +344,10 @@
             copyWithFeedback(copy, pre.textContent);
         }
     }, true);
+
+    // Wird von result-loader.js aufgerufen, nachdem der Ergebnisbereich nachgeladen wurde.
+    window.TrustExplorer = window.TrustExplorer || {};
+    window.TrustExplorer.initBaseRegistry = initCells;
 
     document.addEventListener('DOMContentLoaded', initCells);
 })();

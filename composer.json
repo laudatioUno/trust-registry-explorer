@@ -1,0 +1,23 @@
+{
+    "name": "laudatiouno/trust-registry-explorer",
+    "description": "Explorer for the swiyu Trust Registry. This file only exists for development tooling (static analysis); the app itself has no runtime dependencies.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*"
+    },
+    "require-dev": {
+        "vimeo/psalm": "^7.0"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.3.16"
+        }
+    }
+}
