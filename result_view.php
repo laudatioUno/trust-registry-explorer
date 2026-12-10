@@ -243,6 +243,10 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
                 <?php if ($isExpandable): ?>
                     <tr class="detail-row">
                         <td colspan="<?= $columnCount ?>">
+                            <?php $rowDid = getPath($entry, 'sub'); $rowDid = is_string($rowDid) && str_starts_with($rowDid, 'did:') ? $rowDid : ($entryDid !== '' ? $entryDid : null); ?>
+                            <?php if ($rowDid !== null): ?>
+                                <p class="inspect-row-link"><a class="inspect-link" href="<?= htmlspecialchars(inspectUrl($rowDid, $envKey)) ?>" title="<?= htmlspecialchars(t('explorer.inspect_title')) ?>"><?= htmlspecialchars(t('explorer.inspect_link')) ?> &rarr;</a></p>
+                            <?php endif; ?>
                             <?php if (!empty($apiCfg['issuer_count_from'])): ?>
                                 <?= renderIssuerList($entry['_issuers'] ?? []) ?>
                             <?php elseif ($hasBaseCol && $entryDid !== ''): ?>

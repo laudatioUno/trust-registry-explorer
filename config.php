@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.11',
+    'version'  => '1.2.12',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -56,8 +56,6 @@ $config = [
     // abgefragt (alle anderen gelten als "External DID").
     'base_registry' => [
         'path_template'  => '/api/v1/did/%s/did.jsonl',
-        // Max. Anzahl DIDs, die die globale Suche pro Suchlauf im Base Registry nachschlägt
-        'max_search_dids' => 5,
     ],
 
     'apis' => [

@@ -12,7 +12,8 @@ A lightweight PHP tool for browsing and searching the [swiyu](https://www.eid.ad
 - **Pagination and full-text search** — search automatically loads and searches across *all* pages of an API, not just the currently displayed one. Multiple terms are combined with AND (`urn:vct:ch.admin.astra.vz.mdl AND did:tdw:…`, the word `AND` is optional); `OR` matches either, `"exact phrase"` searches a phrase and `-term` excludes entries containing it
 - **Expandable row details** — click any row to see every field present in that entry's JWT; empty fields are explicitly marked as such, missing fields simply don't appear (so you can see at a glance which translations/attributes exist for a given entry)
 - **Raw data view** — every expanded row (and the list panel of `ncTLS`/`piTLS`) has a switch "Parsed | Raw data" (same as for the Base Registry): the raw view shows the JWT header and payload as unmodified, formatted JSON plus the original compact JWT (incl. signature), each with a copy button — e.g. to paste it into a decoder of your choice. Nothing is sent to third parties
-- **Global DID search** — search a single DID across all six APIs at once and see every place it appears, with the entity name (from idTS) shown up front if available
+- **Inspect (start page)** — paste one DID and get one dossier: a result line (found in x of y lists), the Trust Registry statements and the Base Registry log side by side, and the evidence of every other API. Inspect only accepts DIDs (`did:…`); a keyword is handed to the Explorer with one click. Every API with hits offers "Open in the list", and old `index.php?did=…&did_env=…` links keep working
+- **Explorer (`explorer.php`)** — the list view: environment tabs, API selector, filter, status filter, sorting, pagination and CSV export. Expanded rows offer "Inspect → " to open the full dossier of that DID. Old list links (`index.php?api=…&q=…`) redirect to the Explorer
 - **Base Registry integration** — for every idTS entry the DID is looked up in the environment's Base Registry (`<base_registry_url>/api/v1/did/<UUID>/did.jsonl`, UUID = last segment of the DID). The idTS table has a "Base Registry" column showing the number of DID log versions (loaded lazily via AJAX for the visible rows only); the expanded row has a "Base Registry" tab with version history, keys and the raw log. The global DID search shows Trust Registry and Base Registry side by side, with a "View DID log" dialog (parsed / raw). Supports `did:tdw` 0.3 and `did:webvh` 1.0. Signatures / hash chain are *not* verified. DIDs hosted on another registry are shown as "External DID"
 - **Valid-only status filter** — for APIs with a status list per entry (`row_status`: idTS, piaTS, pvaTS) a toggle "All | Valid only" above the table hides everything whose status-list value is not `valid` (revoked, suspended and unknown). Only the status list counts, not the time-based validity. Entries whose status cannot be determined count as not valid, with a warning. The filter is a URL parameter (`&status=valid`) and survives search, sorting, paging and page size
 - **CSV export** — the "Export CSV" button in the toolbar downloads the table exactly as shown: all pages, with the current search, status filter and sorting applied, same columns as the table, statuses as plain text (no coloured pills). UTF-8 with BOM and `;` as separator so Excel opens it directly; the lazily loaded "Base Registry" column and the expanded row content are not included. Cell values starting with `=`, `+`, `@` or `-` are prefixed with an apostrophe to prevent formula injection
@@ -43,7 +44,7 @@ Either Docker with Compose (see [Running with Docker](#running-with-docker)) —
 
 ## Setup
 
-1. Copy `config.php`, `functions.php`, `index.php`, `history.php`, `map.php`, `map_data.php`, `collect.php`, the `assets/` folder, and the `storage/` folder (with its `.gitkeep` and `.htaccess`) into the same directory on your web server (or run locally, see below).
+1. Copy `config.php`, `functions.php`, `index.php`, `explorer.php`, `history.php`, `map.php`, `map_data.php`, `collect.php`, the `assets/` folder, and the `storage/` folder (with its `.gitkeep` and `.htaccess`) into the same directory on your web server (or run locally, see below).
 2. Point your web server's document root at that directory, or run it locally for a quick test:
 
    ```bash
@@ -223,18 +224,20 @@ Three files, each with a single responsibility:
 |---|---|
 | `config.php` | Environments, APIs, paths, column definitions, cache settings, History settings — the only file most extensions require |
 | `functions.php` | JWT decoding, HTTP fetching (incl. following pagination), full-text search, per-entry detail rendering, cross-API DID search, History helpers (counting, SQLite access, time-range resolution) |
-| `index.php` | The UI: environment tabs, API selector, DID search bar, table/card rendering, pagination |
+| `index.php` | Inspect (start page): DID search and the dossier for one DID (verdict, Base Registry, evidence per API); redirects old list links to `explorer.php` |
+| `explorer.php` | Explorer: environment tabs, API selector, table/card rendering, filter, sorting, pagination, CSV export |
 | `.github/workflows/release.yml`, `.github/scripts/release_notes.py`, `.gitattributes` | Release automation (tag, GitHub release, ZIP on a version change in `config.php`) and the list of files kept out of the ZIP |
 | `collect.php` | CLI-only nightly collector for the History feature — counts all trust statements per environment/API and stores a snapshot in SQLite |
 | `history.php` | The History UI: time range picker, environment/API curve selection matrix, Chart.js line chart |
 | `base_registry.php` | JSON endpoint used by the browser to load the Base Registry chip/detail for one DID (host from `config.php`, only the UUID is taken from the DID) |
-| `result_view.php` | `renderResultArea()`: the result area of `index.php` (toolbar, list metadata, status switch, table, pagination); rendered inline or as the `?fragment=1` response |
+| `result_view.php` | `renderResultArea()`: the result area of `explorer.php` (toolbar, list metadata, status switch, table, pagination); rendered inline or as the `?fragment=1` response |
 | `assets/result-loader.js` | Fetches the result area after the skeleton and swaps it in; offers `TrustExplorer.whenResultReady()` (used by the tour) |
 | `assets/base-registry.css`, `assets/base-registry.js` | Styling and front-end logic (lazy chip loading, tabs, DID log dialog) for the Base Registry views |
 | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | Container image (official `php:8.3-apache`) and the `web` + `collector` services with the persistent `storage` volume |
 | `docker/apache.conf` | Apache settings for the container — denies web access to `storage/`, dotfiles and `collect.php` |
 | `assets/chart.umd.min.js` | Chart.js, vendored locally so `history.php` has no external CDN dependency |
-| `assets/theme.css` | Light/dark color tokens (CSS custom properties), shared by `index.php` and `history.php` — the only place to adjust a color. Also defines the `.tre-logo`/`.tre-spinner` icon styling and the `.tre-loading-overlay` component |
+| `assets/app.css` | Page styles shared by Inspect (`index.php`) and Explorer (`explorer.php`) |
+| `assets/theme.css` | Light/dark color tokens (CSS custom properties), shared by all pages — the only place to adjust a color. Also defines the `.tre-logo`/`.tre-spinner` icon styling and the `.tre-loading-overlay` component |
 | `assets/theme.js` | Dark-mode logic: follows the OS setting by default, the toggle button overrides it and remembers the choice (`localStorage`), fires a `trustexplorer:themechange` event other scripts (the History chart) can react to. Also exposes `TrustExplorer.attachLoadingOverlay()`, which wires the loading spinner to a page's links/forms |
 | `assets/tour.css`, `assets/tour.js` | The guided tour (dependency-free). Steps are plain configuration at the top of `tour.js` (target element via `data-tour="…"`, text key); all texts live in `lang.php` under `tour.*`; colors come from `theme.css` |
 | `assets/favicon-preview.svg`, `favicon-preview.ico`, `apple-touch-icon-preview.png` | Greyed-out variants of the logo (contrast ≥ 4.5:1 against white and against dark `#202124` tab backgrounds; the SVG switches via `prefers-color-scheme`), used instead of the regular icons while `storage/.preview` exists |

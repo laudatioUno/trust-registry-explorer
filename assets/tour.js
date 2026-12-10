@@ -452,7 +452,7 @@
         }
     }
 
-    // Auf index.php wird der Ergebnisbereich teils nachgeladen (result-loader.js):
+    // Auf explorer.php wird der Ergebnisbereich teils nachgeladen (result-loader.js):
     // die Tour startet erst, wenn Tabelle bzw. Skeleton-Ersatz da sind, damit
     // Schritte auf Zeilen/Toolbar ihr Ziel finden.
     function start() {

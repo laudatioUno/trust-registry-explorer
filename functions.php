@@ -1970,28 +1970,6 @@ function getBaseRegistryCached(string $envKey, string $registryUrl, string $did,
     return $result;
 }
 
-/**
- * Welche DIDs die globale Suche im Base Registry nachschlägt: der Suchbegriff
- * selbst, falls er eine DID ist, plus die 'sub'-DIDs der idTS-Treffer.
- *
- * @return list<string>
- */
-function baseRegistryCandidateDids(string $query, array $idtsHits, int $limit): array
-{
-    $dids = [];
-    $query = trim($query);
-    if (str_starts_with($query, 'did:')) {
-        $dids[] = $query;
-    }
-    foreach ($idtsHits as $hit) {
-        $sub = $hit['sub'] ?? null;
-        if (is_string($sub) && str_starts_with($sub, 'did:')) {
-            $dids[] = $sub;
-        }
-    }
-    return array_slice(array_values(array_unique($dids)), 0, max(1, $limit));
-}
-
 /* ---- Base Registry: HTML-Rendering ---- */
 
 /** "did:tdw:0.3" -> "did:tdw 0.3", "did:webvh:1.0" -> "did:webvh 1.0" */
@@ -2314,6 +2292,49 @@ function renderTourHelpButton(): string
 }
 
 /**
+ * Seitenkopf mit Logo, Navigation (Inspect | Explorer | History | Map | Docs),
+ * Sprach- und Theme-Umschalter und Tour-Button — für alle Seiten gleich.
+ *
+ * @param string $active inspect | explorer | history | map
+ */
+function renderPageHeader(array $config, string $active): string
+{
+    $item = static function (string $key, string $href, string $label) use ($active): string {
+        return '<a href="' . htmlspecialchars($href) . '"' . ($key === $active ? ' class="active"' : '') . ' data-tour="nav">'
+            . htmlspecialchars($label) . '</a>';
+    };
+    $lang = static function (string $code): string {
+        return '<a href="' . htmlspecialchars(langSwitchUrl($code)) . '" class="lang-btn' . (currentLang() === $code ? ' active' : '') . '">' . strtoupper($code) . '</a>';
+    };
+    return '<div class="page-header">
+    <a class="brand" href="index.php" aria-label="Swiyu Trust Registry Explorer">
+        <svg class="tre-logo" width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
+            <rect class="tre-bar" x="12" y="14" width="76" height="16" rx="6"></rect>
+            <rect class="tre-bar" x="12" y="40" width="76" height="16" rx="6"></rect>
+            <rect class="tre-bar" x="12" y="66" width="48" height="16" rx="6"></rect>
+            <circle class="tre-seal" cx="76" cy="74" r="20"></circle>
+            <path class="tre-check" d="M67 74 L74 81 L87 66" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <h1>Swiyu Trust Registry Explorer</h1>
+        ' . renderPreviewBadge() . '
+    </a>
+    <div class="top-nav">
+        ' . $item('inspect', 'index.php', t('nav.inspect')) . '
+        ' . $item('explorer', 'explorer.php', t('nav.explorer')) . '
+        ' . $item('history', 'history.php', 'History') . '
+        ' . $item('map', 'map.php', t('nav.map')) . '
+        <a href="' . htmlspecialchars((string) ($config['docs']['overview_url'] ?? '#')) . '" class="docs-link" target="_blank" rel="noopener">📖 Docs</a>
+        <div class="lang-switch" role="group" aria-label="' . htmlspecialchars(t('nav.lang_toggle_aria')) . '">
+            ' . $lang('de') . $lang('en') . $lang('fr') . '
+        </div>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="' . htmlspecialchars(t('nav.theme_toggle_aria')) . '">🌙</button>
+        ' . renderTourHelpButton() . '
+    </div>
+</div>
+';
+}
+
+/**
  * Bindet die geführte Tour ein: Texte der aktiven Sprache als JSON (alle
  * Keys mit Präfix "tour.", Englisch als Fallback) plus tour.css/tour.js.
  * Nur auf dem Explorer einbinden, dort läuft die Tour.
@@ -2417,6 +2438,18 @@ function renderResultSkeleton(array $apiCfg, int $rows = 10, bool $hasBaseCol = 
  * die Pagination-Links) — beim Umgebungs-/API-Wechsel via Tabs/Chips fällt die
  * Seitengrösse absichtlich auf den Standardwert zurück.
  */
+/** Link auf die Inspect-Seite (alle Informationen zu einer DID). */
+function inspectUrl(string $did, string $envKey): string
+{
+    return 'index.php?' . http_build_query(['did' => $did, 'env' => $envKey]);
+}
+
+/** Link auf die Listenansicht (Explorer), optional mit Filterbegriff. */
+function explorerUrl(string $envKey, ?string $apiKey, string $query = ''): string
+{
+    return 'explorer.php' . buildUrl($envKey, $apiKey, $query, 0);
+}
+
 function buildUrl(string $envKey, ?string $apiKey, string $query, int $page, array $overrides = []): string
 {
     $params = array_merge([
