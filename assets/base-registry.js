@@ -1,5 +1,5 @@
 /*
- * Base-Registry-Frontend (nur index.php).
+ * Base-Registry-Frontend (Inspect und Explorer).
  *
  *  - Spalte "Base Registry" der idTS-Tabelle: jede Zelle (td.br-cell[data-br-did])
  *    lädt ihren Chip ("1 version", "Not found", ...) per fetch() von
