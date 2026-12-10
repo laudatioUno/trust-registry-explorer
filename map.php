@@ -43,7 +43,7 @@ if ($enabled && $envKey !== '') {
 }
 
 $totalEntries = array_sum(array_map(static fn (array $p) => count($p['names']), $located)) + count($unlocated);
-$localeUrl = 'explorer.php?' . http_build_query(['env' => $envKey, 'api' => 'idTS', 'q' => '']);
+$localeUrl = 'index.php?' . http_build_query(['env' => $envKey, 'api' => 'idTS', 'q' => '']);
 
 $mapJson = json_encode([
     'points'      => $located,

@@ -1,5 +1,5 @@
 /*
- * Lädt den Ergebnisbereich von explorer.php nach (Skeleton -> Tabelle).
+ * Lädt den Ergebnisbereich von index.php nach (Skeleton -> Tabelle).
  *
  * Ist die Tabelle nicht im Session-Cache, liefert der Server nur den Seiten-
  * rahmen samt Skeleton aus (<div id="treResult" data-pending>). Dieses Skript

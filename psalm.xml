@@ -19,7 +19,7 @@
 >
     <projectFiles>
         <file name="index.php"/>
-        <file name="explorer.php"/>
+        <file name="inspect.php"/>
         <file name="history.php"/>
         <file name="base_registry.php"/>
         <file name="collect.php"/>

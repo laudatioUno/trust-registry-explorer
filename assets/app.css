@@ -1,4 +1,4 @@
-/* Gemeinsame Seitenstile von Inspect (index.php) und Explorer (explorer.php). Farben: theme.css. */
+/* Gemeinsame Seitenstile von Explorer (index.php) und Inspect (inspect.php). Farben: theme.css. */
 body { font-family: Arial, sans-serif; margin: 2em; color: var(--text); background: var(--bg); display: flex; flex-direction: column; min-height: calc(100vh - 4em); min-height: calc(100dvh - 4em); }
 h1 { font-size: 1.3em; margin-bottom: 1em; }
 

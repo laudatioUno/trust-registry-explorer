@@ -3,40 +3,28 @@ declare(strict_types=1);
 
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
+require __DIR__ . '/result_view.php';
 $config = require __DIR__ . '/config.php';
 
-/*
- * Inspect (Startseite): "Was weiss ich über diese DID?" — eine DID, ein
- * Dossier (Verdikt, Base Registry, Belege je API). Die Listenansicht
- * (Filter, Sortierung, Pagination, CSV) liegt in explorer.php.
- */
-
-// ---- Alte Listen-Links (index.php?api=…&q=…) leben in explorer.php weiter ----
-$listParams = ['api', 'q', 'p', 'sort', 'dir', 'status', 'per_page', 'export', 'fragment', 'sync', 'refresh'];
-$legacyList = false;
-foreach ($listParams as $lp) {
-    if (isset($_GET[$lp])) {
-        $legacyList = true;
-        break;
+// ---- Alte DID-Links (index.php?did=…&did_env=…) leben in inspect.php weiter ----
+$legacyDid = trim(requestString($_GET, 'did'));
+if ($legacyDid !== '') {
+    $redirect = ['did' => $legacyDid];
+    $legacyEnv = requestString($_GET, 'did_env', requestString($_GET, 'env'));
+    if ($legacyEnv !== '') {
+        $redirect['env'] = $legacyEnv;
     }
-}
-if ($legacyList && trim(requestString($_GET, 'did')) === '') {
-    $redirect = [];
-    foreach (array_merge(['env'], $listParams) as $lp) {
-        $v = requestString($_GET, $lp);
-        if ($v !== '') {
-            $redirect[$lp] = $v;
-        }
-    }
-    header('Location: explorer.php' . ($redirect !== [] ? '?' . http_build_query($redirect) : ''), true, 302);
+    header('Location: inspect.php?' . http_build_query($redirect), true, 302);
     exit;
 }
 
-// ---- Parameter ----
+// ---- Parameter aus der URL lesen ----
 
-// env wird per Allowlist aus den Konfigurationsschlüsseln gewählt (nie direkt
-// aus der Eingabe). did_env ist der Name aus älteren Links.
-$requestedEnv = requestString($_GET, 'env', requestString($_GET, 'did_env'));
+// env/api werden nicht aus der Eingabe übernommen, sondern per Allowlist aus den
+// Konfigurationsschlüsseln gewählt: so ist der Wert garantiert einer der bekannten
+// Schlüssel (und für die statische Analyse nicht mehr "tainted").
+$requestedEnv = requestString($_GET, 'env');
+$requestedApi = requestString($_GET, 'api');
 $environments = is_array($config['environments']) ? $config['environments'] : [];
 $envKey = (string) array_key_first($environments);
 foreach ($environments as $knownEnv => $_) {
@@ -45,23 +33,173 @@ foreach ($environments as $knownEnv => $_) {
         break;
     }
 }
-$didEnv = $envKey;
 
-$didQuery = trim(requestString($_GET, 'did'));
-$isDid = str_starts_with($didQuery, 'did:') && !preg_match('/\s/', $didQuery);
-$didSearch = null;   // ['results' => [...], 'entity_name' => ...]
-$baseResults = [];   // [did => Base-Registry-Ergebnis]
+$apiKey = null;
+foreach ($config['apis'] as $knownApi => $_) {
+    if ((string) $knownApi === $requestedApi) {
+        $apiKey = (string) $knownApi;
+        break;
+    }
+}
 
-if ($isDid) {
-    $didBaseUrl = $config['environments'][$didEnv]['base_url'];
-    $cacheTtl   = is_int($config['cache_ttl']) ? $config['cache_ttl'] : 300;
-    $didSearch  = searchAcrossApis($didEnv, $didBaseUrl, $config['apis'], $didQuery, $cacheTtl);
+$query = trim(requestString($_GET, 'q'));
+$page  = max(0, requestInt($_GET, 'p'));
+$forceRefresh = isset($_GET['refresh']);
 
-    // Base Registry: genau die gesuchte DID nachschlagen (kein Limit nötig).
-    $baseRegUrl  = $config['environments'][$didEnv]['base_registry_url'] ?? null;
-    $baseRegPath = $config['base_registry']['path_template'] ?? '/api/v1/did/%s/did.jsonl';
-    if (is_string($baseRegUrl) && $baseRegUrl !== '') {
-        $baseResults[$didQuery] = fetchBaseRegistryEntry($baseRegUrl, $didQuery, $baseRegPath);
+// Seitengrösse: wählbar (20/50/100/200), fällt aber bei jeder Navigation, die
+// diesen Wert nicht explizit mitgibt (z.B. Umgebungs-/API-Wechsel), auf den
+// Standardwert aus config.php zurück — kein dauerhaftes Merken gewünscht.
+$pageSizeOptions = $config['page_size_options'] ?? [$config['page_size']];
+$defaultPerPage = is_int($config['page_size']) ? $config['page_size'] : 20;
+$perPage = requestInt($_GET, 'per_page', $defaultPerPage);
+if (!in_array($perPage, $pageSizeOptions, true)) {
+    $perPage = $defaultPerPage;
+}
+
+// Spalten-Sortierung: welche Spalte (per key) + Richtung. Fällt wie per_page
+// beim Umgebungs-/API-Wechsel automatisch weg (nicht in den Default-Params
+// von buildUrl), bleibt aber bei Suche/Pagination/Seitengrösse erhalten.
+$sortKey = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : null;
+$sortDir = ($_GET['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
+
+/**
+ * Holt die Einträge der gewählten API (Session-Cache, sonst Registry), wendet
+ * Status-Filter, Textsuche und Sortierung an und schneidet die aktuelle Seite
+ * aus. Liegt als Funktion vor, weil die Abfrage je nach Fall direkt (Seite) oder
+ * erst im Fragment-Request (?fragment=1, siehe result-loader.js) läuft.
+ *
+ * @return array{
+ *     errorMessage: string|null, fetchedCount: int, hasStatusFilter: bool, statusCounts: array<string, int>|null,
+ *     entries: array<array-key, mixed>, listMeta: array|null, pageSize: int, totalFiltered: int,
+ *     showPagination: bool, totalPages: int, page: int, pageEntries: array<array-key, mixed>
+ * }
+ */
+function loadExplorerData(array $config, string $envKey, ?string $apiKey, string $query, bool $forceRefresh, string $statusFilter, ?string $sortKey, string $sortDir, int $page, int $perPage): array
+{
+    $errorMessage = null;
+    $hasStatusFilter = false;   // Umschalter "Alle | Nur gültige" sichtbar (API mit row_status)
+    $statusCounts = null;       // ['valid'=>, 'revoked'=>, 'suspended'=>, 'unknown'=>]
+    $entries = [];
+    $fetchedCount = 0;          // alle Einträge der API (vor Filter/Suche)
+    $listMeta = null;
+
+    if ($apiKey !== null) {
+        $apiCfg = $config['apis'][$apiKey];
+        $baseUrl = $config['environments'][$envKey]['base_url'];
+
+        try {
+            $fetched = getEntriesCached($envKey, $apiKey, $baseUrl, $apiCfg, $forceRefresh, $config['cache_ttl'], $config['apis']);
+            $entries = $fetched['entries'];
+            $listMeta = $fetched['list_meta'];
+            $fetchedCount = count($entries);
+
+            // Status-Filter "nur gültige": nur bei APIs mit Statuslist pro Eintrag
+            // (row_status). Zählung über ALLE Einträge (vor der Textsuche), damit
+            // die Zahlen am Umschalter stabil bleiben; nur Statuslist-Wert 0 gilt.
+            if (!empty($apiCfg['row_status'])) {
+                $hasStatusFilter = true;
+                $statusCounts = statusBucketCounts($entries);
+                if ($statusFilter === 'valid') {
+                    $entries = array_values(array_filter($entries, static fn (array $e): bool => statusBucket($e) === 'valid'));
+                }
+            }
+
+            $entries = filterEntries($entries, $query);
+
+            if ($sortKey !== null) {
+                $sortCol = null;
+                foreach ($apiCfg['columns'] as $c) {
+                    if ($c['key'] === $sortKey) {
+                        $sortCol = $c;
+                        break;
+                    }
+                }
+                if ($sortCol !== null) {
+                    $entries = sortEntries($entries, $sortCol, $sortDir);
+                }
+            }
+        } catch (Throwable $e) {
+            $errorMessage = $e->getMessage();
+        }
+    }
+
+    $pageSize = is_int($config['page_size']) ? $config['page_size'] : 20; // fixer Schwellwert: bis 20 Treffer keine Pagination
+    $totalFiltered = count($entries);
+    $showPagination = $totalFiltered > $pageSize;
+
+    if ($showPagination) {
+        $totalPages = max(1, (int) ceil($totalFiltered / $perPage));
+        $page = min($page, $totalPages - 1);
+        $pageEntries = array_slice($entries, $page * $perPage, $perPage);
+    } else {
+        $totalPages = 1;
+        $page = 0;
+        $pageEntries = $entries; // alles auf einer Seite
+    }
+
+    return [
+        'errorMessage' => $errorMessage, 'fetchedCount' => $fetchedCount, 'hasStatusFilter' => $hasStatusFilter, 'statusCounts' => $statusCounts,
+        'entries' => $entries, 'listMeta' => $listMeta, 'pageSize' => $pageSize, 'totalFiltered' => $totalFiltered,
+        'showPagination' => $showPagination, 'totalPages' => $totalPages, 'page' => $page, 'pageEntries' => $pageEntries,
+    ];
+}
+
+$apis = is_array($config['apis']) ? $config['apis'] : [];
+$statusFilter = (($_GET['status'] ?? '') === 'valid' && !empty($apis[$apiKey ?? '']['row_status'])) ? 'valid' : '';
+$statusParam = $statusFilter !== '' ? $statusFilter : null; // für buildUrl (null = Parameter weglassen)
+$apiCfg = $apiKey !== null ? $apis[$apiKey] : [];
+
+// Ergebnisbereich (Toolbar, Tabelle, Pagination): Liegt die Tabelle im
+// Session-Cache, wird sie direkt in die Seite gerendert. Sonst (erster Aufruf,
+// abgelaufen oder Refresh) liefert die Seite nur Rahmen + Skeleton und
+// assets/result-loader.js holt den Bereich danach per fetch() als Fragment
+// (?fragment=1). Das funktioniert in jedem Browser, unabhängig davon, ob der
+// Server die Antwort stückweise ausliefert. Ausgenommen sind der CSV-Export
+// (braucht die Daten vor dem ersten Byte) und ?sync=1 (Fallback ohne JavaScript).
+$wantsCsv  = ($_GET['export'] ?? '') === 'csv';
+$fragment  = ($_GET['fragment'] ?? '') === '1';
+$syncLoad  = ($_GET['sync'] ?? '') === '1';
+$cacheTtl  = is_int($config['cache_ttl']) ? $config['cache_ttl'] : 300;
+$defer     = $apiKey !== null && !$wantsCsv && !$fragment && !$syncLoad 
+    && ($forceRefresh || !entriesCacheIsFresh($envKey, $apiKey, $cacheTtl));
+
+if ($fragment) {
+    // Nur der Ergebnisbereich, ohne Seitenrahmen (wird von result-loader.js geholt).
+    if ($apiKey === null) {
+        http_response_code(400);
+        exit;
+    }
+    $data = loadExplorerData($config, $envKey, $apiKey, $query, $forceRefresh, $statusFilter, $sortKey, $sortDir, $page, $perPage);
+    header('Content-Type: text/html; charset=UTF-8');
+    header('Cache-Control: no-store');
+    renderResultArea($config, $envKey, $apiKey, $query, $perPage, $sortKey, $sortDir, $statusFilter, $statusParam, $pageSizeOptions, $data);
+    exit;
+}
+
+$data = null;
+if (!$defer) {
+    $data = loadExplorerData($config, $envKey, $apiKey, $query, $forceRefresh, $statusFilter, $sortKey, $sortDir, $page, $perPage);
+    if ($wantsCsv && $apiKey !== null && $data['errorMessage'] === null) {
+        $entries = $data['entries'];
+        $safeName = static fn (string $v): string => (string) preg_replace('/[^A-Za-z0-9_-]/', '', $v);
+        $filename = sprintf('trust-registry-%s-%s-%s.csv', $safeName($envKey), $safeName($apiKey), date('Ymd-His'));
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: no-store');
+
+        $out = fopen('php://output', 'wb');
+        if ($out === false) {
+            exit;
+        }
+        fwrite($out, "\xEF\xBB\xBF"); // UTF-8-BOM: Excel erkennt Umlaute korrekt
+        $issuerApi = $apiCfg['issuer_count_from'] ?? 'piaTS';
+        fwrite($out, implode(';', array_map(static fn (array $c): string => csvCell((string) $c['label']), $apiCfg['columns'])) . "\r\n");
+        foreach ($entries as $entry) {
+            fwrite($out, implode(';', array_map(static fn (array $c): string => csvCell(exportCellText($entry, $c, $envKey, $issuerApi)), $apiCfg['columns'])) . "\r\n");
+        }
+        fclose($out);
+        exit;
     }
 }
 
@@ -71,7 +209,7 @@ if ($isDid) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<?= renderHeadMeta(' – ' . t('nav.inspect')) ?>
+<?= renderHeadMeta(' – ' . t('nav.explorer')) ?>
 <link rel="stylesheet" href="<?= htmlspecialchars(assetUrl('theme.css')) ?>">
 <script src="<?= htmlspecialchars(assetUrl('theme.js')) ?>"></script>
 <link rel="stylesheet" href="<?= htmlspecialchars(assetUrl('base-registry.css')) ?>">
@@ -79,153 +217,47 @@ if ($isDid) {
 </head>
 <body<?= isPreview() ? ' class="is-preview"' : '' ?>>
 
-<?= renderPageHeader($config, 'inspect') ?>
+<?= renderPageHeader($config, 'explorer') ?>
+<div class="tabs" data-tour="env">
+    <?php foreach ($config['environments'] as $key => $env): ?>
+        <a href="<?= htmlspecialchars(buildUrl($key, $apiKey, '', 0)) ?>"
+           class="<?= $key === $envKey ? 'active' : '' ?>"><?= htmlspecialchars($env['label']) ?></a>
+    <?php endforeach; ?>
+</div>
 
-<p class="inspect-intro"><?= htmlspecialchars(t('inspect.intro')) ?></p>
+<div class="api-chips" data-tour="apis">
+    <?php foreach ($config['apis'] as $key => $api): ?>
+        <a href="<?= htmlspecialchars(buildUrl($envKey, $key, '', 0)) ?>" data-api="<?= htmlspecialchars($key) ?>"
+           class="<?= $key === $apiKey ? 'active' : '' ?>">
+            <?= htmlspecialchars($api['label']) ?>
+            <small><?= htmlspecialchars($api['description']) ?></small>
+        </a>
+    <?php endforeach; ?>
+</div>
 
-<div class="did-search" data-tour="search">
-    <form method="get">
-        <input type="text" name="did" placeholder="<?= htmlspecialchars(t('inspect.placeholder')) ?>" value="<?= htmlspecialchars($didQuery) ?>" autocomplete="off" spellcheck="false">
-        <select name="env" aria-label="<?= htmlspecialchars(t('inspect.env_label')) ?>">
-            <?php foreach ($config['environments'] as $key => $env): ?>
-                <option value="<?= htmlspecialchars((string) $key) ?>" <?= (string) $key === $didEnv ? 'selected' : '' ?>><?= htmlspecialchars($env['label']) ?></option>
-            <?php endforeach; ?>
-        </select>
-        <button type="submit"><?= htmlspecialchars(t('inspect.button')) ?></button>
-    </form>
-    <p class="hint"><?= htmlspecialchars(t('inspect.hint')) ?></p>
+<?php /* Ergebnisbereich. Liegt die Tabelle im Session-Cache, wird sie direkt
+         gerendert. Sonst liefert die Seite nur das Skeleton; assets/result-loader.js
+         holt den Bereich per fetch() (?fragment=1) und ersetzt es. So hängt das
+         Skeleton nicht an Server-Streaming/Pufferung. */ ?>
+<div id="treResult"<?= $defer ? ' data-pending="1" data-err="' . htmlspecialchars(t('error.load_failed')) . '" data-retry="' . htmlspecialchars(t('error.retry')) . '"' : '' ?>>
+<?php if ($apiKey === null): ?>
 
-    <?php if ($didQuery !== '' && !$isDid): ?>
-        <div class="inspect-keyword">
-            <?= htmlspecialchars(t('inspect.not_a_did')) ?>
-            <br><a href="<?= htmlspecialchars(explorerUrl($didEnv, 'idTS', $didQuery)) ?>"><?= htmlspecialchars(t('inspect.search_in_explorer', [$didQuery])) ?> &rarr;</a>
-        </div>
-    <?php endif; ?>
+    <p style="color:var(--text-3);"><?= htmlspecialchars(t('explorer.select_prompt')) ?></p>
 
-    <?php if ($didSearch !== null): ?>
-        <?php
-        $hitApis = 0;
-        foreach ($didSearch['results'] as $r) {
-            if (count($r['entries']) > 0) {
-                $hitApis++;
-            }
-        }
-        $statusRaw  = $baseResults[$didQuery]['status'] ?? null;
-        $baseStatus = is_string($statusRaw) ? $statusRaw : null;
-        ?>
-        <p class="did-entity" style="margin-top:14px;">
-            <span class="lbl"><?= htmlspecialchars(t('inspect.verdict_label')) ?></span>
-            <span class="val"><?= htmlspecialchars(t('inspect.verdict', [$hitApis, count($didSearch['results'])])) ?><?= $baseStatus !== null ? ' · ' . htmlspecialchars(t('base.title')) . ': ' . htmlspecialchars(baseRegistryStatusLabel($baseStatus)) : '' ?></span>
+<?php elseif ($defer): ?>
+
+    <noscript>
+        <p class="error"><?= htmlspecialchars(t('explorer.no_js')) ?>
+            <a href="<?= htmlspecialchars(buildUrl($envKey, $apiKey, $query, $page, array_filter(['sync' => 1, 'per_page' => $perPage !== $defaultPerPage ? $perPage : null, 'sort' => $sortKey, 'dir' => $sortKey !== null ? $sortDir : null, 'status' => $statusParam]))) ?>"><?= htmlspecialchars(t('explorer.no_js_link')) ?></a>
         </p>
-        <?php
-        $idtsHits  = $didSearch['results']['idTS']['entries'] ?? [];
-        $idtsError = $didSearch['results']['idTS']['error'] ?? null;
-        ?>
-        <div class="br-top">
-            <section class="br-panel" aria-label="<?= htmlspecialchars(t('base.trust_registry')) ?>">
-                <div class="br-panel-head">
-                    <h3><?= htmlspecialchars(t('base.trust_registry')) ?></h3>
-                    <span class="did-badge"><?= count($idtsHits) ?> <?= htmlspecialchars(t(count($idtsHits) === 1 ? 'search.hit_singular' : 'search.hit_plural')) ?></span>
-                </div>
-                <div class="br-panel-body">
-                    <?php if ($idtsError !== null): ?>
-                        <p class="did-error"><?= htmlspecialchars($idtsError) ?></p>
-                    <?php elseif ($idtsHits === []): ?>
-                        <p class="br-msg">0 <?= htmlspecialchars(t('search.hit_plural')) ?></p>
-                    <?php endif; ?>
-                    <?php foreach ($idtsHits as $i => $hit): ?>
-                        <div class="tr-hit">
-                            <?php if (count($idtsHits) > 1): ?><p class="did-hit-label"><?= htmlspecialchars(t('search.hit_n', [$i + 1])) ?></p><?php endif; ?>
-                            <?php if ($didSearch['entity_name'] !== null && $i === 0): ?>
-                                <div class="tr-entity">
-                                    <span class="lbl"><?= htmlspecialchars(t('search.entity_label')) ?></span>
-                                    <span class="val"><?= htmlspecialchars($didSearch['entity_name']) ?></span>
-                                </div>
-                            <?php endif; ?>
-                            <dl class="br-dl">
-                                <?php foreach ($config['apis']['idTS']['columns'] as $col):
-                                    if (!in_array($col['type'], ['registry_ids', 'status_badge', 'validity_badge'], true)) { continue; }
-                                ?>
-                                    <dt><?= htmlspecialchars($col['label']) ?></dt>
-                                    <dd>
-                                        <?php if ($col['type'] === 'registry_ids'): ?><?= formatRegistryIdsCell(getPath($hit, $col['key'])) ?>
-                                        <?php elseif ($col['type'] === 'status_badge'): ?><?= formatStatusBadgeCell($hit) ?>
-                                        <?php else: ?><?= formatValidityBadgeCell($hit) ?>
-                                        <?php endif; ?>
-                                    </dd>
-                                <?php endforeach; ?>
-                            </dl>
-                            <details class="tr-full">
-                                <summary><?= htmlspecialchars(t('base.show_statement')) ?></summary>
-                                <?= renderEntryDetail($hit, $config['apis']['idTS']['show_header'] ?? true) ?>
-                            </details>
-                            <?php if (isset($hit['sub']) && is_string($hit['sub'])): ?>
-                                <div class="br-actions">
-                                    <a class="br-link" href="<?= htmlspecialchars(explorerUrl($didEnv, 'idTS', $hit['sub'])) ?>"><?= htmlspecialchars(t('base.open_in_explorer')) ?> &rarr;</a>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </section>
-            <?= renderBaseRegistrySearchPanel($baseResults, $didSearch['entity_name']) ?>
-        </div>
+    </noscript>
+    <?= renderResultSkeleton($apiCfg, 10, !empty($apiCfg['base_registry_did_field']) && !empty($config['environments'][$envKey]['base_registry_url'])) ?>
 
-        <?php
-        $otherApis = array_diff_key($config['apis'], ['idTS' => true]);
-        $noHitLabels = [];
-        foreach ($otherApis as $apiKeyIter => $apiCfgIter) {
-            $r = $didSearch['results'][$apiKeyIter] ?? ['entries' => [], 'error' => null];
-            if (count($r['entries']) === 0 && $r['error'] === null) {
-                $noHitLabels[] = $apiCfgIter['label'];
-            }
-        }
-        ?>
-        <?php if ($otherApis !== []): ?>
-        <h3 class="br-others-title"><?= htmlspecialchars(t('base.other_apis')) ?></h3>
-        <div class="did-results">
-            <?php foreach ($otherApis as $apiKeyIter => $apiCfgIter):
-                $r = $didSearch['results'][$apiKeyIter] ?? ['entries' => [], 'error' => null];
-                $hitCount = count($r['entries']);
-            ?>
-                <?php if ($hitCount > 0 || $r['error'] !== null): ?>
-                    <div class="did-card">
-                        <div class="did-card-head" onclick="this.nextElementSibling.classList.toggle('open')">
-                            <span class="name"><?= htmlspecialchars($apiCfgIter['label']) ?> <small><?= htmlspecialchars($apiCfgIter['description']) ?></small></span>
-                            <?php if ($r['error'] !== null): ?>
-                                <span class="did-error"><?= htmlspecialchars(t('common.error')) ?></span>
-                            <?php else: ?>
-                                <span class="did-badge"><?= $hitCount ?> <?= htmlspecialchars(t($hitCount === 1 ? 'search.hit_singular' : 'search.hit_plural')) ?></span>
-                            <?php endif; ?>
-                        </div>
-                        <div class="did-card-body">
-                            <?php if ($r['error'] !== null): ?>
-                                <p class="did-error"><?= htmlspecialchars($r['error']) ?></p>
-                            <?php else: ?>
-                                <?php foreach ($r['entries'] as $i => $hit): ?>
-                                    <?php if ($hitCount > 1): ?><p class="did-hit-label"><?= htmlspecialchars(t('search.hit_n', [$i + 1])) ?></p><?php endif; ?>
-                                    <?= renderEntryDetail($hit, $apiCfgIter['show_header'] ?? true) ?>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                            <?php if ($hitCount > 0): ?>
-                                <a class="inspect-open-list" href="<?= htmlspecialchars(explorerUrl($didEnv, $apiKeyIter, $didQuery)) ?>"><?= htmlspecialchars(t('inspect.open_in_list')) ?> &rarr;</a>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
-            <?php endforeach; ?>
+<?php elseif ($data !== null): ?>
 
-            <?php if ($noHitLabels !== []): ?>
-                <div class="did-card no-hit">
-                    <div class="did-card-head">
-                        <span class="name"><?= htmlspecialchars(implode(', ', $noHitLabels)) ?></span>
-                        <span class="did-badge" style="background:transparent;color:var(--text-3);">0 <?= htmlspecialchars(t('search.hit_plural')) ?></span>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
-        <?php endif; ?>
-    <?php endif; ?>
+    <?php renderResultArea($config, $envKey, $apiKey, $query, $perPage, $sortKey, $sortDir, $statusFilter, $statusParam, $pageSizeOptions, $data); ?>
+
+<?php endif; ?>
 </div>
 
 <?= renderFooter($config) ?>
@@ -244,15 +276,33 @@ window.BR_CONFIG = <?= json_encode([
 </script>
 <script src="<?= htmlspecialchars(assetUrl('base-registry.js')) ?>"></script>
 <script src="<?= htmlspecialchars(assetUrl('raw-view.js')) ?>"></script>
+<script src="<?= htmlspecialchars(assetUrl('result-loader.js')) ?>"></script>
 <script>
-// Info-Icons (Status/Validity-Erklärung): Klick/Tap toggelt den Tooltip (Touch-Geräte).
+// Delegierte Handler: gelten auch für Zeilen/Icons, die erst später per
+// result-loader.js nachgeladen werden.
 document.addEventListener('click', function (e) {
     var target = e.target instanceof Element ? e.target : null;
     if (!target) return;
+
+    // Info-Icons (Status/Validity-Erklärung): Klick/Tap toggelt die Tooltip-
+    // Sichtbarkeit (nötig für Touch-Geräte ohne Hover), Klick ausserhalb
+    // schliesst alle offenen Tooltips wieder.
     var icon = target.closest('.info-icon');
     var wasOpen = icon ? icon.classList.contains('open') : false;
     document.querySelectorAll('.info-icon.open').forEach(function (i) { i.classList.remove('open'); });
-    if (icon && !wasOpen) icon.classList.add('open');
+    if (icon) {
+        if (!wasOpen) icon.classList.add('open');
+        return;
+    }
+
+    // Aufklappbare Zeilen
+    var row = target.closest('tr.entry-row.expandable');
+    if (!row) return;
+    var detail = row.nextElementSibling;
+    if (!detail || !detail.classList.contains('detail-row')) return;
+    var isOpen = detail.classList.toggle('open');
+    var caret = row.querySelector('.caret');
+    if (caret) caret.innerHTML = isOpen ? '&#9662;' : '&#9656;';
 });
 </script>
 

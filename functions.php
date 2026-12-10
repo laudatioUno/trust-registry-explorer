@@ -2319,8 +2319,8 @@ function renderPageHeader(array $config, string $active): string
         ' . renderPreviewBadge() . '
     </a>
     <div class="top-nav">
-        ' . $item('inspect', 'index.php', t('nav.inspect')) . '
-        ' . $item('explorer', 'explorer.php', t('nav.explorer')) . '
+        ' . $item('explorer', 'index.php', t('nav.explorer')) . '
+        ' . $item('inspect', 'inspect.php', t('nav.inspect')) . '
         ' . $item('history', 'history.php', 'History') . '
         ' . $item('map', 'map.php', t('nav.map')) . '
         <a href="' . htmlspecialchars((string) ($config['docs']['overview_url'] ?? '#')) . '" class="docs-link" target="_blank" rel="noopener">📖 Docs</a>
@@ -2441,13 +2441,13 @@ function renderResultSkeleton(array $apiCfg, int $rows = 10, bool $hasBaseCol = 
 /** Link auf die Inspect-Seite (alle Informationen zu einer DID). */
 function inspectUrl(string $did, string $envKey): string
 {
-    return 'index.php?' . http_build_query(['did' => $did, 'env' => $envKey]);
+    return 'inspect.php?' . http_build_query(['did' => $did, 'env' => $envKey]);
 }
 
 /** Link auf die Listenansicht (Explorer), optional mit Filterbegriff. */
 function explorerUrl(string $envKey, ?string $apiKey, string $query = ''): string
 {
-    return 'explorer.php' . buildUrl($envKey, $apiKey, $query, 0);
+    return 'index.php' . buildUrl($envKey, $apiKey, $query, 0);
 }
 
 function buildUrl(string $envKey, ?string $apiKey, string $query, int $page, array $overrides = []): string
