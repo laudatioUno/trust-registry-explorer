@@ -473,7 +473,7 @@ function attachEntityNames(array $entries, string $envKey, string $baseUrl, stri
 /**
  * Sprachvariante des Meldegrunds einer ncTLS-Zeile: aktive Sprache, sonst
  * Englisch, sonst die erste vorhandene. Die Felder heissen 'reason#de-CH',
- * 'reason#en', 'reason#fr-CH', ... (siehe config.php).
+ * 'reason#en-CH', 'reason#fr-CH', ... (siehe config.php).
  *
  * @param array<string, mixed> $entry
  */

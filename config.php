@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.14',
+    'version'  => '1.2.15',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -107,7 +107,7 @@ $config = [
                 ['key' => '_entity_name', 'label' => 'Name (from idTS)', 'type' => 'text'],
                 ['key' => 'flagged_at',   'label' => t('col.flagged_at'), 'type' => 'iso'],
                 ['key' => 'reason#de-CH', 'label' => t('col.reason_de'), 'type' => 'text'],
-                ['key' => 'reason#en',    'label' => t('col.reason_en'), 'type' => 'text'],
+                ['key' => 'reason#en-CH', 'label' => t('col.reason_en'), 'type' => 'text'],
                 ['key' => 'reason#fr-CH', 'label' => t('col.reason_fr'), 'type' => 'text'],
                 ['key' => 'reason#it-CH', 'label' => t('col.reason_it'), 'type' => 'text'],
                 ['key' => 'reason#rm-CH', 'label' => t('col.reason_rm'), 'type' => 'text'],
