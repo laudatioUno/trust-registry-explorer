@@ -269,3 +269,10 @@ table.issuer-table td.cell-did { font-family: monospace; font-size: 11px; word-b
 .inspect-open-list { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: bold; color: var(--accent); text-decoration: none; }
 .inspect-open-list:hover { text-decoration: underline; }
 .inspect-empty { color: var(--text-3); font-size: 13px; }
+
+/* idTS: DID steht zusätzlich auf der Non-Compliance-Liste (ncTLS) */
+.nc-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--warning-text); border-radius: 12px; background: var(--warning-bg); color: var(--warning-text); font-size: 12px; font-weight: bold; white-space: nowrap; vertical-align: middle; }
+tr.nc-flagged.entry-row > td { background: var(--warning-bg); }
+.nc-note { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--warning-text); border-left-width: 4px; background: var(--surface); color: var(--text); }
+.nc-note strong { color: var(--warning-text); }
+.nc-note p { margin: 4px 0 0; }
