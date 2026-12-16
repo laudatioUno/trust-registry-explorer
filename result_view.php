@@ -136,6 +136,13 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
         <?php endif; ?>
     <?php endif; ?>
 
+    <?php
+    $nc = !empty($apiCfg['flag_from']) ? loadNonComplianceIndex($config, $envKey, (string) $apiCfg['flag_from']) : null;
+    ?>
+    <?php if ($nc !== null && !$nc['available']): ?>
+        <div class="status-filter-warning"><?= htmlspecialchars(t('nc.unavailable', [(string) $apiCfg['flag_from']])) ?></div>
+    <?php endif; ?>
+
     <div class="table-scroll">
     <table>
         <thead>
@@ -205,7 +212,11 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
                 </td></tr>
             <?php endif; ?>
             <?php foreach ($pageEntries as $i => $entry): ?>
-                <tr class="entry-row<?= $isExpandable ? ' expandable' : '' ?>">
+                <?php
+                $ncSub = getPath($entry, 'sub');
+                $ncHit = ($nc !== null && is_string($ncSub)) ? ($nc['byDid'][$ncSub] ?? null) : null;
+                ?>
+                <tr class="entry-row<?= $isExpandable ? ' expandable' : '' ?><?= $ncHit !== null ? ' nc-flagged' : '' ?>">
                     <?php foreach ($config['apis'][$apiKey]['columns'] as $j => $col): ?>
                         <td data-label="<?= htmlspecialchars($col['label']) ?>" class="<?= htmlspecialchars($col['class'] ?? '') ?>">
                             <?php if ($isExpandable && $j === 0): ?>
@@ -228,6 +239,9 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
                             <?php else: ?>
                                 <?= formatCellValue(getPath($entry, $col['key']), $col['type']) ?>
                             <?php endif; ?>
+                            <?php if ($ncHit !== null && $j === 0): ?>
+                                <span class="nc-badge" title="<?= htmlspecialchars(t('nc.badge_title', [formatIsoTimestamp($ncHit['flagged_at'])])) ?>"><span aria-hidden="true">&#9888;</span> <?= htmlspecialchars((string) $apiCfg['flag_from']) ?></span>
+                            <?php endif; ?>
                         </td>
                     <?php endforeach; ?>
                     <?php $entryDid = ''; ?>
@@ -244,6 +258,13 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
                     <tr class="detail-row">
                         <td colspan="<?= $columnCount ?>">
                             <?php $rowDid = getPath($entry, 'sub'); $rowDid = is_string($rowDid) && str_starts_with($rowDid, 'did:') ? $rowDid : ($entryDid !== '' ? $entryDid : null); ?>
+                            <?php if ($ncHit !== null && is_string($ncSub)): ?>
+                                <div class="nc-note" role="note">
+                                    <strong><span aria-hidden="true">&#9888;</span> <?= htmlspecialchars(t('nc.title', [(string) $apiCfg['flag_from']])) ?></strong>
+                                    <p><?= htmlspecialchars(t('nc.flagged_at', [formatIsoTimestamp($ncHit['flagged_at'])])) ?><?= $ncHit['reason'] !== null ? ' &ndash; ' . htmlspecialchars(t('nc.reason')) . ': ' . htmlspecialchars($ncHit['reason']) : '' ?></p>
+                                    <p><a class="inspect-link" href="<?= htmlspecialchars(buildUrl($envKey, (string) $apiCfg['flag_from'], $ncSub, 0)) ?>"><?= htmlspecialchars(t('nc.open', [(string) $apiCfg['flag_from']])) ?> &rarr;</a></p>
+                                </div>
+                            <?php endif; ?>
                             <?php if ($rowDid !== null): ?>
                                 <p class="inspect-row-link"><a class="inspect-link" href="<?= htmlspecialchars(inspectUrl($rowDid, $envKey)) ?>" title="<?= htmlspecialchars(t('explorer.inspect_title')) ?>"><?= htmlspecialchars(t('explorer.inspect_link')) ?> &rarr;</a></p>
                             <?php endif; ?>
