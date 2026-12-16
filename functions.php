@@ -471,6 +471,72 @@ function attachEntityNames(array $entries, string $envKey, string $baseUrl, stri
 }
 
 /**
+ * Sprachvariante des Meldegrunds einer ncTLS-Zeile: aktive Sprache, sonst
+ * Englisch, sonst die erste vorhandene. Die Felder heissen 'reason#de-CH',
+ * 'reason#en', 'reason#fr-CH', ... (siehe config.php).
+ *
+ * @param array<string, mixed> $entry
+ */
+function nonComplianceReason(array $entry): ?string
+{
+    $byLang = [];
+    foreach ($entry as $key => $value) {
+        if (str_starts_with($key, 'reason#') && is_string($value) && $value !== '') {
+            $byLang[strtolower(substr($key, 7))] = $value;
+        }
+    }
+    if ($byLang === []) {
+        return null;
+    }
+    $lang = strtolower(currentLang());
+    foreach ($byLang as $code => $text) {
+        if ($code === $lang || str_starts_with($code, $lang . '-')) {
+            return $text;
+        }
+    }
+    return $byLang['en'] ?? reset($byLang);
+}
+
+/**
+ * Welche DIDs der Umgebung stehen auf der Non-Compliance-Liste (ncTLS)?
+ * Nutzt denselben Session-Cache wie die ncTLS-Ansicht selbst, löst also nur
+ * beim ersten Mal einen API-Call aus. Wird beim Darstellen ausgewertet (nicht
+ * in den idTS-Cache eingebrannt), damit ein Eintrag sofort verschwindet bzw.
+ * erscheint, sobald sich die ncTLS ändert. 'available' ist false, wenn die
+ * Liste nicht geladen werden konnte: dann fehlt ein Badge NICHT, weil die DID
+ * sauber wäre, und die Oberfläche weist darauf hin.
+ *
+ * @param array<string, mixed> $config
+ * @return array{available: bool, byDid: array<string, array{flagged_at: ?string, reason: ?string}>}
+ */
+function loadNonComplianceIndex(array $config, string $envKey, string $sourceApiKey): array
+{
+    $sourceCfg = $config['apis'][$sourceApiKey] ?? null;
+    if (!is_array($sourceCfg) || !isset($config['environments'][$envKey]['base_url'])) {
+        return ['available' => false, 'byDid' => []];
+    }
+    $didField = is_string($sourceCfg['enrich_did_field'] ?? null) ? $sourceCfg['enrich_did_field'] : 'sub';
+    try {
+        $source = getEntriesCached($envKey, $sourceApiKey, (string) $config['environments'][$envKey]['base_url'], $sourceCfg, false, (int) $config['cache_ttl'], $config['apis']);
+    } catch (Throwable) {
+        return ['available' => false, 'byDid' => []];
+    }
+    $byDid = [];
+    foreach ($source['entries'] as $entry) {
+        $did = is_array($entry) ? ($entry[$didField] ?? null) : null;
+        if (!is_array($entry) || !is_string($did) || $did === '') {
+            continue;
+        }
+        $flaggedAt = $entry['flagged_at'] ?? null;
+        $byDid[$did] = [
+            'flagged_at' => is_string($flaggedAt) ? $flaggedAt : null,
+            'reason'     => nonComplianceReason($entry),
+        ];
+    }
+    return ['available' => true, 'byDid' => $byDid];
+}
+
+/**
  * Baut eine Map VCT-Wert => Liste der piaTS-Einträge, die genau dieses VCT
  * in ihrem can_issue-Feld führen. can_issue kann ein einzelnes Objekt
  * {vct: "..."} ODER ein Array mehrerer solcher Objekte sein (siehe

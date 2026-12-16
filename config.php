@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.13',
+    'version'  => '1.2.14',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -75,6 +75,9 @@ $config = [
             // AJAX nachgeladen) + Tab "Base Registry" in der aufgeklappten Zeile.
             // Wert = Feld im Eintrag, das die DID trägt.
             'base_registry_did_field' => 'sub',
+            // Steht die DID (Feld 'sub') auf dieser Liste, zeigt die Zeile ein Badge
+            // und im aufgeklappten Detail Meldedatum und Grund (siehe result_view.php).
+            'flag_from'   => 'ncTLS',
             'columns'     => [
                 ['key' => 'entity_name',    'label' => 'Entity Name',      'type' => 'text'],
                 ['key' => 'is_state_actor', 'label' => 'is_state_actor',   'type' => 'raw_bool'],
