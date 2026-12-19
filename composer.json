@@ -9,7 +9,9 @@
         "ext-dom": "*",
         "ext-libxml": "*",
         "ext-pdo": "*",
-        "ext-pdo_sqlite": "*"
+        "ext-pdo_sqlite": "*",
+        "ext-session": "*",
+        "ext-zlib": "*"
     },
     "require-dev": {
         "vimeo/psalm": "^7.0"

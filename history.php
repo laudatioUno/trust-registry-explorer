@@ -5,6 +5,7 @@ require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
 $config = require __DIR__ . '/config.php';
 
+$apiList      = is_array($config['apis']) ? $config['apis'] : [];
 $dbPath       = $config['history']['db_path'] ?? __DIR__ . '/storage/history.sqlite';
 $rangeOptions = $config['history']['range_options'] ?? ['7d' => t('range.7d')];
 
@@ -91,7 +92,7 @@ try {
         $rows = historyFetchSeries($pdo, $s['env'], $s['api'], $fromTs, $toTs);
         $rawSeries[] = ['s' => $s, 'rows' => $rows];
         foreach ($rows as $row) {
-            $allTs[(int) $row['ts_utc']] = true;
+            $allTs[$row['ts_utc']] = true;
         }
     }
 
@@ -108,7 +109,7 @@ try {
         $byTs = [];
         $errorCount = 0;
         foreach ($entry['rows'] as $row) {
-            $byTs[(int) $row['ts_utc']] = $row['status'] === 'ok' ? (int) $row['count'] : null;
+            $byTs[$row['ts_utc']] = $row['status'] === 'ok' ? (int) $row['count'] : null;
             if ($row['status'] !== 'ok') {
                 $errorCount++;
             }
@@ -232,7 +233,7 @@ try {
                     <th class="matrix-corner">
                         <label class="matrix-head"><input type="checkbox" id="matrixAll"> <?= htmlspecialchars(t('history.select_all')) ?></label>
                     </th>
-                    <?php foreach ($config['apis'] as $apiKey => $api): ?>
+                    <?php foreach ($apiList as $apiKey => $api): ?>
                         <th>
                             <label class="matrix-head"><input type="checkbox" data-head-api="<?= htmlspecialchars($apiKey) ?>"> <?= htmlspecialchars($api['label']) ?></label>
                         </th>
@@ -245,7 +246,7 @@ try {
                         <th>
                             <label class="matrix-head"><input type="checkbox" data-head-env="<?= htmlspecialchars($envKey) ?>"> <?= htmlspecialchars($env['label']) ?></label>
                         </th>
-                        <?php foreach ($config['apis'] as $apiKey => $api): ?>
+                        <?php foreach ($apiList as $apiKey => $api): ?>
                             <td>
                                 <input type="checkbox" class="series-checkbox"
                                        data-env="<?= htmlspecialchars($envKey) ?>"

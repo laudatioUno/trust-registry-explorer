@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.16',
+    'version'  => '1.2.17',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -294,15 +294,16 @@ $config = [
 $localFile = __DIR__ . '/storage/config.local.php';
 if (is_file($localFile)) {
     try {
-        $local = (static function (string $file) {
+        $local = (static function (string $file): mixed {
+            /** @psalm-suppress UnresolvableInclude */
             return require $file;
         })($localFile);
         if (is_array($local)) {
             $order = $local['environment_order'] ?? null;
             unset($local['environment_order']);
             foreach ($local as $key => $value) {
-                $isMap = static fn($v) => is_array($v) && ($v === [] || array_keys($v) !== range(0, count($v) - 1));
-                $config[$key] = ($isMap($value) && isset($config[$key]) && $isMap($config[$key]))
+                $isMap = static fn(mixed $v): bool => is_array($v) && ($v === [] || array_keys($v) !== range(0, count($v) - 1));
+                $config[$key] = (is_array($value) && $isMap($value) && isset($config[$key]) && is_array($config[$key]) && $isMap($config[$key]))
                     ? array_replace_recursive($config[$key], $value)
                     : $value;
             }

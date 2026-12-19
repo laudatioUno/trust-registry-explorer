@@ -66,7 +66,7 @@ if ($view === 'detail') {
     $res = fetchBaseRegistryEntry($registryUrl, $did, $pathTemplate);
     $html = renderBaseRegistryDetail($res);
 } else {
-    $res = getBaseRegistryCached($envKey, $registryUrl, $did, $force, (int) $config['cache_ttl'], true, $pathTemplate);
+    $res = getBaseRegistryCached($envKey, $registryUrl, $did, $force, is_int($config['cache_ttl'] ?? null) ? $config['cache_ttl'] : 300, true, $pathTemplate);
     $html = renderBaseRegistryChip($res);
 }
 
