@@ -135,7 +135,7 @@ function base64UrlDecode(string $data): string
     if ($remainder !== 0) {
         $data .= str_repeat('=', 4 - $remainder);
     }
-    return (string) base64_decode(strtr($data, '-_', '+/'));
+    return base64_decode(strtr($data, '-_', '+/'));
 }
 
 /**
@@ -210,7 +210,6 @@ function httpGet(string $url): string
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     if ($errNo !== 0) {
         throw new RuntimeException(t('error.curl', [$errNo, $err]));
@@ -404,6 +403,8 @@ function attachRowStatuses(array $entries): array
  * oder 'unknown' (kein Status ermittelbar: keine Statuslist-Referenz,
  * Statuslist nicht erreichbar, Index ausserhalb, unbekannter Wert).
  * Nur der Status aus der Statusliste zählt, die Validity (nbf/exp) nicht.
+ *
+ * @return 'valid'|'revoked'|'suspended'|'unknown'
  */
 function statusBucket(array $entry): string
 {
@@ -1510,7 +1511,11 @@ function getSortValue(array $entry, array $col): int|float|string
         'unix' => (int) (getPath($entry, $col['key']) ?? PHP_INT_MIN),
         'iso' => (function () use ($entry, $col) {
             $v = getPath($entry, $col['key']);
-            return $v ? (strtotime((string) $v) ?: 0) : 0;
+            if ($v === null || $v === '' || $v === false) {
+                return 0;
+            }
+            $ts = strtotime((string) $v);
+            return $ts === false ? 0 : $ts;
         })(),
         'raw_bool' => getPath($entry, $col['key']) === true ? 1 : 0,
         'multilang' => (function () use ($entry, $col) {
@@ -1740,7 +1745,7 @@ function baseRegistryDidInfo(string $did, string $registryUrl): ?array
     if (!is_string($regHost)) {
         return null;
     }
-    $expected = strtolower($regHost . ($regPort !== null ? ':' . $regPort : ''));
+    $expected = strtolower($regHost . (is_int($regPort) ? ':' . $regPort : ''));
     // Ein Port steht in einer DID als %3A (did:tdw:...:host%3A8080:...)
     if (strtolower(rawurldecode($parts[3])) !== $expected) {
         return null;
@@ -1775,7 +1780,6 @@ function httpGetStatus(string $url, int $timeout = 10): array
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
 
     return [
         'code'  => $code,
@@ -2466,9 +2470,10 @@ function renderBaseRegistryDialog(array $res, string $dialogId, string $title): 
 function renderBaseRegistrySearchPanel(array $results, ?string $entityName): string
 {
     $count = count($results);
+    $only = reset($results);
     $html = '<section class="br-panel" aria-label="' . htmlspecialchars(t('base.title')) . '">'
         . '<div class="br-panel-head"><h3>' . htmlspecialchars(t('base.title')) . '</h3>'
-        . ($count === 1 ? renderBaseRegistryPill(reset($results)) : '')
+        . ($count === 1 && $only !== false ? renderBaseRegistryPill($only) : '')
         . '</div><div class="br-panel-body">';
 
     if ($count === 0) {
@@ -2571,7 +2576,7 @@ function renderTourAssets(): string
             $texts[substr($key, 5)] = $dict[$lang][$key] ?? $fallback;
         }
     }
-    $json = json_encode($texts, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    $json = json_encode($texts, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
     return '<script type="application/json" id="tour-data">' . $json . "</script>\n"
         . '<link rel="stylesheet" href="' . htmlspecialchars(assetUrl('tour.css')) . "\">\n"
         . '<script src="' . htmlspecialchars(assetUrl('tour.js')) . "\"></script>\n";
