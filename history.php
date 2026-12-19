@@ -162,15 +162,19 @@ try {
 
     .series-matrix-wrap { overflow-x: auto; }
     table.series-matrix { border-collapse: collapse; }
-    table.series-matrix th, table.series-matrix td { border: 1px solid var(--border-soft); padding: 6px 10px; text-align: center; font-size: 12px; }
+    table.series-matrix th, table.series-matrix td { border: 1px solid var(--border-soft); padding: 0; text-align: center; font-size: 12px; }
+    table.series-matrix td { padding: 6px 14px; }
     table.series-matrix thead th { background: var(--table-head); white-space: nowrap; }
     table.series-matrix tbody th { background: var(--table-head-2); text-align: left; white-space: nowrap; }
     table.series-matrix input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
 
-    .series-quick-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
-    .quick-btn { padding: 5px 12px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 14px; cursor: pointer; }
-    .quick-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .quick-btn-clear { color: var(--error-text); border-color: var(--error-border); }
+    .series-matrix .matrix-head { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; cursor: pointer; user-select: none; }
+    .series-matrix thead .matrix-head { justify-content: center; }
+    .series-matrix tbody .matrix-head { justify-content: flex-start; }
+    .series-matrix .matrix-head:hover { background: var(--accent-soft-2); color: var(--accent); }
+    .series-matrix .matrix-head:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .series-matrix th.matrix-corner .matrix-head { color: var(--text-3); font-weight: normal; }
+    .series-actions { display: flex; margin-top: 12px; }
     .apply-btn { margin-left: auto; padding: 7px 18px; font-size: 13px; border: 1px solid var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); border-radius: 4px; cursor: pointer; }
 
     .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
@@ -225,16 +229,22 @@ try {
         <table class="series-matrix">
             <thead>
                 <tr>
-                    <th></th>
+                    <th class="matrix-corner">
+                        <label class="matrix-head"><input type="checkbox" id="matrixAll"> <?= htmlspecialchars(t('history.select_all')) ?></label>
+                    </th>
                     <?php foreach ($config['apis'] as $apiKey => $api): ?>
-                        <th><?= htmlspecialchars($api['label']) ?></th>
+                        <th>
+                            <label class="matrix-head"><input type="checkbox" data-head-api="<?= htmlspecialchars($apiKey) ?>"> <?= htmlspecialchars($api['label']) ?></label>
+                        </th>
                     <?php endforeach; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($config['environments'] as $envKey => $env): ?>
                     <tr>
-                        <th><?= htmlspecialchars($env['label']) ?></th>
+                        <th>
+                            <label class="matrix-head"><input type="checkbox" data-head-env="<?= htmlspecialchars($envKey) ?>"> <?= htmlspecialchars($env['label']) ?></label>
+                        </th>
                         <?php foreach ($config['apis'] as $apiKey => $api): ?>
                             <td>
                                 <input type="checkbox" class="series-checkbox"
@@ -248,15 +258,7 @@ try {
             </tbody>
         </table>
 
-        <div class="series-quick-actions">
-            <span style="font-size:11px; color:var(--text-3);"><?= htmlspecialchars(t('history.select_label')) ?></span>
-            <?php foreach ($config['environments'] as $envKey => $env): ?>
-                <button type="button" class="quick-btn" onclick="toggleRow('<?= htmlspecialchars($envKey) ?>')"><?= htmlspecialchars(t('history.all_x', [$env['label']])) ?></button>
-            <?php endforeach; ?>
-            <?php foreach ($config['apis'] as $apiKey => $api): ?>
-                <button type="button" class="quick-btn" onclick="toggleCol('<?= htmlspecialchars($apiKey) ?>')"><?= htmlspecialchars(t('history.all_x', [$api['label']])) ?></button>
-            <?php endforeach; ?>
-            <button type="button" class="quick-btn quick-btn-clear" onclick="toggleAll(false)"><?= htmlspecialchars(t('history.deselect_all')) ?></button>
+        <div class="series-actions">
             <button type="submit" class="apply-btn"><?= htmlspecialchars(t('history.apply')) ?></button>
         </div>
     </div>
@@ -329,15 +331,38 @@ form.addEventListener('submit', syncSeriesInput);
 // echtes Submit auf #historyForm aus, worauf wir einfach lauschen.
 TrustExplorer.attachLoadingOverlay('chartLoadingOverlay', ['#historyForm']);
 
-function toggleRow(env) {
-    document.querySelectorAll('.series-checkbox[data-env="' + env + '"]').forEach(function (cb) { cb.checked = true; });
-}
-function toggleCol(api) {
-    document.querySelectorAll('.series-checkbox[data-api="' + api + '"]').forEach(function (cb) { cb.checked = true; });
-}
-function toggleAll(state) {
-    document.querySelectorAll('.series-checkbox').forEach(function (cb) { cb.checked = state; });
-}
+// Zeilen-/Spaltenköpfe und "Alle" sind Dreizustands-Checkboxen: Klick wählt
+// die ganze Gruppe an (oder ab, wenn schon alle gewählt sind); bei Teilauswahl
+// zeigen sie den "indeterminate"-Strich.
+(function () {
+    var cells = Array.prototype.slice.call(document.querySelectorAll('.series-checkbox'));
+    var heads = [];
+    function group(box) {
+        if (box.id === 'matrixAll') { return cells; }
+        return cells.filter(function (c) {
+            return box.hasAttribute('data-head-env') ? c.dataset.env === box.getAttribute('data-head-env')
+                                                      : c.dataset.api === box.getAttribute('data-head-api');
+        });
+    }
+    function refresh() {
+        heads.forEach(function (box) {
+            var g = group(box);
+            var n = g.filter(function (c) { return c.checked; }).length;
+            box.checked = g.length > 0 && n === g.length;
+            box.indeterminate = n > 0 && n < g.length;
+        });
+    }
+    document.querySelectorAll('#matrixAll, [data-head-env], [data-head-api]').forEach(function (box) {
+        heads.push(box);
+        box.addEventListener('change', function () {
+            var on = box.checked;
+            group(box).forEach(function (c) { c.checked = on; });
+            refresh();
+        });
+    });
+    cells.forEach(function (c) { c.addEventListener('change', refresh); });
+    refresh();
+})();
 
 <?php if ($selectedSeries !== [] && $dbError === null): ?>
 var chartLabels = <?= json_encode($labels, JSON_THROW_ON_ERROR) ?>;
