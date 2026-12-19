@@ -66,6 +66,19 @@ jobs:
         continue-on-error: true
         run: vendor/bin/psalm --no-progress --no-cache --taint-analysis --report=psalm-taint.sarif
 
+      - name: Keep only errors for Code scanning (taint report)
+        # Same filter for the taint run: it repeats the info-level type notes,
+        # which would otherwise show up as "note" alerts in Code scanning.
+        if: always() && hashFiles('psalm-taint.sarif') != ''
+        run: |
+          python3 - <<'PY'
+          import json
+          d = json.load(open('psalm-taint.sarif'))
+          for run in d.get('runs', []):
+              run['results'] = [r for r in run.get('results', []) if r.get('level') != 'note']
+          json.dump(d, open('psalm-taint-errors.sarif', 'w'))
+          PY
+
       - name: Summarize findings
         if: always()
         run: |
@@ -110,10 +123,10 @@ jobs:
           category: psalm
 
       - name: Upload taint report
-        if: always() && hashFiles('psalm-taint.sarif') != ''
+        if: always() && hashFiles('psalm-taint-errors.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: psalm-taint.sarif
+          sarif_file: psalm-taint-errors.sarif
           category: psalm-taint
 
   audit:

@@ -50,7 +50,7 @@ function i18nDetectLanguage(): string
         return $cookie;
     }
 
-    $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
+    $accept = strtolower($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
     if ($accept !== '' && (str_starts_with($accept, 'de') || str_contains($accept, ',de'))) {
         return 'de';
     }
