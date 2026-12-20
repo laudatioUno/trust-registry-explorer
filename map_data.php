@@ -408,7 +408,9 @@ function mapCodeLabel(array $table, ?string $code): ?string
 /** Link auf den Eintrag im öffentlichen UID-Register des BFS. */
 function mapUidRegisterUrl(string $digits): string
 {
-    return 'https://www.uid.admin.ch/Detail.aspx?uid_id=' . rawurlencode(mapFormatUid($digits));
+    // Das UID-Register kennt lang=de|fr|en; ohne Angabe öffnet es deutsch.
+    $lang = in_array(currentLang(), ['de', 'fr', 'en'], true) ? currentLang() : 'en';
+    return 'https://www.uid.admin.ch/Detail.aspx?uid_id=' . rawurlencode(mapFormatUid($digits)) . '&lang=' . $lang;
 }
 
 /** CH-Handelsregisternummer "CH03640502728" lesbar als "CH-036.4.050.272-8". */
