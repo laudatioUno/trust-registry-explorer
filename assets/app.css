@@ -276,3 +276,26 @@ tr.nc-flagged.entry-row > td { background: var(--warning-bg); }
 .nc-note { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--warning-text); border-left-width: 4px; background: var(--surface); color: var(--text); }
 .nc-note strong { color: var(--warning-text); }
 .nc-note p { margin: 4px 0 0; }
+
+/* UID-Aktionen in der Tabelle und UID-Popup */
+.uid-actions { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.uid-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; font: inherit; font-size: 13px; line-height: 1; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--accent); text-decoration: none; cursor: pointer; }
+.uid-btn:hover, .uid-btn:focus-visible { background: var(--accent-soft-2); border-color: var(--accent); }
+dialog.uid-dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 48px); padding: 0; border: 0; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); overflow: hidden; }
+dialog.uid-dialog[open] { display: flex; flex-direction: column; }
+dialog.uid-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.uid-dialog-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+.uid-dialog-head h3 { flex: 1; margin: 0; font-size: 16px; }
+.uid-dialog-close { border: 0; background: none; color: var(--text-2); font-size: 24px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.uid-dialog-body { padding: 14px 18px 18px; overflow: auto; }
+.uid-name { margin: 0; font-size: 17px; }
+.uid-sub { margin: 2px 0 0; color: var(--text-2); }
+.uid-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 14px 0 0; font-size: 14px; }
+.uid-dl dt { color: var(--text-2); }
+.uid-dl dd { margin: 0; overflow-wrap: anywhere; }
+.uid-note { margin: 0 0 8px; color: var(--text-2); }
+.uid-meta { margin: 14px 0 0; font-size: 12px; color: var(--text-3); }
+.uid-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.uid-link { display: inline-block; padding: 6px 14px; border: 1px solid var(--accent-soft); border-radius: 20px; color: var(--accent); text-decoration: none; font-size: 13px; }
+.uid-link:hover { background: var(--accent-soft-2); }
+@media (max-width: 480px) { .uid-dl { grid-template-columns: 1fr; gap: 0; } .uid-dl dd { margin-bottom: 8px; } }

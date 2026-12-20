@@ -44,7 +44,7 @@ if (PHP_SAPI !== 'cli') {
 // Keys/base_url/path), aber config.php muss trotzdem fehlerfrei laden.
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
-require __DIR__ . '/map_data.php';
+require_once __DIR__ . '/map_data.php';
 $config = require __DIR__ . '/config.php';
 
 /**

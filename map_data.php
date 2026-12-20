@@ -31,6 +31,13 @@ const MAP_CH_BBOX = ['lat_min' => 45.7, 'lat_max' => 47.9, 'lon_min' => 5.8, 'lo
  * Normalisiert eine UID auf die 9 Ziffern ("CHE-123.456.789", "CHE123456789",
  * "123456789", "CHE-123.456.789 MWST" …) und prüft die Prüfziffer (Modulo 11).
  * Gibt null zurück, wenn der Wert keine gültige UID ist.
+ *
+ * Das Ergebnis besteht nur aus 9 Ziffern (validiert), ist also für HTML, URLs
+ * und Attribute unbedenklich.
+ *
+ * @psalm-taint-escape html
+ * @psalm-taint-escape has_quotes
+ * @psalm-taint-escape url_scheme
  */
 function mapNormalizeUid(mixed $value): ?string
 {
@@ -310,6 +317,345 @@ function mapBfsParse(string $xml): ?array
         'zip'        => $zip !== null ? preg_replace('/\D/', '', $zip) : null,
         'town'       => $town,
     ];
+}
+
+// ---------------------------------------------------------------------------
+// UID-Details (Popup im Explorer/Inspect)
+// ---------------------------------------------------------------------------
+
+/**
+ * Codetabellen aus eCH-0097 (legalForm) und eCH-0108 (Status-Felder), je
+ * [de, en, fr]. Unbekannte Codes werden als Zahl angezeigt.
+ */
+const MAP_LEGAL_FORMS = [
+    '0101' => ['Einzelunternehmen', 'Sole proprietorship', 'Entreprise individuelle'],
+    '0103' => ['Kollektivgesellschaft', 'General partnership', 'Société en nom collectif'],
+    '0104' => ['Kommanditgesellschaft', 'Limited partnership', 'Société en commandite'],
+    '0105' => ['Kommanditaktiengesellschaft', 'Partnership limited by shares', 'Société en commandite par actions'],
+    '0106' => ['Aktiengesellschaft', 'Corporation (AG)', 'Société anonyme'],
+    '0107' => ['Gesellschaft mit beschränkter Haftung', 'Limited liability company (GmbH)', 'Société à responsabilité limitée (Sàrl)'],
+    '0108' => ['Genossenschaft', 'Cooperative', 'Société coopérative'],
+    '0109' => ['Verein', 'Association', 'Association'],
+    '0110' => ['Stiftung', 'Foundation', 'Fondation'],
+    '0111' => ['Ausländische Niederlassung (im Handelsregister eingetragen)', 'Foreign branch (in the commercial register)', 'Succursale étrangère (inscrite au registre du commerce)'],
+    '0113' => ['Besondere Rechtsform', 'Special legal form', 'Forme juridique particulière'],
+    '0114' => ['Kommanditgesellschaft für kollektive Kapitalanlagen', 'Limited partnership for collective investment', 'Société en commandite de placements collectifs'],
+    '0115' => ['Investmentgesellschaft mit variablem Kapital (SICAV)', 'Investment company with variable capital (SICAV)', 'Société d\'investissement à capital variable (SICAV)'],
+    '0116' => ['Investmentgesellschaft mit festem Kapital (SICAF)', 'Investment company with fixed capital (SICAF)', 'Société d\'investissement à capital fixe (SICAF)'],
+    '0117' => ['Institut des öffentlichen Rechts', 'Public-law institution', 'Établissement de droit public'],
+    '0118' => ['Nichtkaufmännische Prokuren', 'Non-commercial procuration', 'Procurations non commerciales'],
+    '0119' => ['Haupt von Gemeinderschaften', 'Head of a joint ownership community', 'Chef de communauté héréditaire'],
+    '0151' => ['Schweizerische Zweigniederlassung (im Handelsregister eingetragen)', 'Swiss branch (in the commercial register)', 'Succursale suisse (inscrite au registre du commerce)'],
+    '0220' => ['Verwaltung des Bundes', 'Federal administration', 'Administration de la Confédération'],
+    '0221' => ['Verwaltung des Kantons', 'Cantonal administration', 'Administration du canton'],
+    '0222' => ['Verwaltung des Bezirks', 'District administration', 'Administration du district'],
+    '0223' => ['Verwaltung der Gemeinde', 'Municipal administration', 'Administration de la commune'],
+    '0224' => ['Öffentlich-rechtliche Körperschaft (Verwaltung)', 'Public-law corporation (administration)', 'Corporation de droit public (administration)'],
+    '0230' => ['Unternehmen des Bundes', 'Federal enterprise', 'Entreprise de la Confédération'],
+    '0231' => ['Unternehmen des Kantons', 'Cantonal enterprise', 'Entreprise du canton'],
+    '0232' => ['Unternehmen des Bezirks', 'District enterprise', 'Entreprise du district'],
+    '0233' => ['Unternehmen der Gemeinde', 'Municipal enterprise', 'Entreprise de la commune'],
+    '0234' => ['Öffentlich-rechtliche Körperschaft (Unternehmen)', 'Public-law corporation (enterprise)', 'Corporation de droit public (entreprise)'],
+    '0302' => ['Einfache Gesellschaft', 'Simple partnership', 'Société simple'],
+    '0312' => ['Ausländische Niederlassung (nicht im Handelsregister eingetragen)', 'Foreign branch (not in the commercial register)', 'Succursale étrangère (non inscrite au registre du commerce)'],
+    '0327' => ['Ausländisches öffentliches Unternehmen', 'Foreign public enterprise', 'Entreprise publique étrangère'],
+    '0328' => ['Ausländische öffentliche Verwaltung', 'Foreign public administration', 'Administration publique étrangère'],
+    '0329' => ['Internationale Organisation', 'International organisation', 'Organisation internationale'],
+    '0355' => ['Übrige Genossenschaften', 'Other cooperatives', 'Autres sociétés coopératives'],
+    '0361' => ['Trust', 'Trust', 'Trust'],
+    '0362' => ['Fonds', 'Fund', 'Fonds'],
+    '0441' => ['Ausländisches Unternehmen', 'Foreign enterprise', 'Entreprise étrangère'],
+    '0551' => ['Rechtsform unbestimmt oder unbekannt', 'Legal form undetermined or unknown', 'Forme juridique indéterminée ou inconnue'],
+];
+const MAP_UID_STATUS = [
+    '1' => ['provisorisch', 'provisional', 'provisoire'],
+    '2' => ['in Reaktivierung', 'being reactivated', 'en réactivation'],
+    '3' => ['definitiv', 'definitive', 'définitif'],
+    '4' => ['in Mutation', 'being amended', 'en mutation'],
+    '5' => ['gelöscht', 'deleted', 'radié'],
+    '6' => ['definitiv gelöscht', 'definitively deleted', 'définitivement radié'],
+    '7' => ['annulliert', 'annulled', 'annulé'],
+];
+const MAP_PUBLIC_STATUS = [
+    '0' => ['gesperrt', 'blocked', 'bloqué'],
+    '1' => ['öffentlich', 'public', 'public'],
+];
+const MAP_REGISTER_STATUS = [
+    '1' => ['unbekannt', 'unknown', 'inconnu'],
+    '2' => ['eingetragen', 'registered', 'inscrit'],
+    '3' => ['nicht eingetragen', 'not registered', 'non inscrit'],
+];
+const MAP_ENTRY_STATUS = [
+    '1' => ['aktiv', 'active', 'actif'],
+    '2' => ['gelöscht', 'deleted', 'radié'],
+    '3' => ['provisorisch', 'provisional', 'provisoire'],
+];
+
+/**
+ * Text zu einem Code in der aktuellen Sprache; unbekannte Codes bleiben als Zahl stehen.
+ *
+ * @param array<array-key, array{0: string, 1: string, 2: string}> $table
+ */
+function mapCodeLabel(array $table, ?string $code): ?string
+{
+    if ($code === null || $code === '') {
+        return null;
+    }
+    $i = ['de' => 0, 'en' => 1, 'fr' => 2][currentLang()] ?? 1;
+    return isset($table[$code]) ? $table[$code][$i] : $code;
+}
+
+/** Link auf den Eintrag im öffentlichen UID-Register des BFS. */
+function mapUidRegisterUrl(string $digits): string
+{
+    return 'https://www.uid.admin.ch/Detail.aspx?uid_id=' . rawurlencode(mapFormatUid($digits));
+}
+
+/** CH-Handelsregisternummer "CH03640502728" lesbar als "CH-036.4.050.272-8". */
+function mapFormatChid(string $chid): string
+{
+    return preg_match('/^CH(\d{3})(\d)(\d{3})(\d{3})(\d)$/', $chid, $m) === 1
+        ? 'CH-' . $m[1] . '.' . $m[2] . '.' . $m[3] . '.' . $m[4] . '-' . $m[5]
+        : $chid;
+}
+
+/**
+ * Liest die für das Popup relevanten Angaben aus der gespeicherten BFS-Antwort
+ * (namespace-unabhängig, wie mapBfsParse). Fehlende Felder bleiben null.
+ *
+ * @return array<string, mixed>|null null, wenn die Antwort kein lesbares XML ist
+ */
+function mapBfsDetails(string $xml): ?array
+{
+    if ($xml === '') {
+        return null;
+    }
+    $prev = libxml_use_internal_errors(true);
+    $doc = new DOMDocument();
+    $ok = $doc->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    if ($ok === false) {
+        return null;
+    }
+    $xp = new DOMXPath($doc);
+    $val = static function (string $name, ?DOMNode $ctx = null) use ($xp): ?string {
+        $nodes = $xp->query("(" . ($ctx === null ? '//' : './/') . "*[local-name()='" . $name . "'])[1]", $ctx);
+        $node = ($nodes !== false && $nodes->length > 0) ? $nodes->item(0) : null;
+        $v = $node instanceof DOMNode ? trim($node->textContent) : '';
+        return $v === '' ? null : $v;
+    };
+
+    $addresses = [];
+    $addressNodes = $xp->query("//*[local-name()='address']");
+    if ($addressNodes !== false) {
+        foreach ($addressNodes as $node) {
+            if (!$node instanceof DOMNode) {
+                continue;
+            }
+            $addresses[] = [
+                'category'     => strtoupper((string) $val('addressCategory', $node)),
+                'street'       => $val('street', $node),
+                'house_no'     => $val('houseNumber', $node),
+                'zip'          => $val('swissZipCode', $node),
+                'town'         => $val('town', $node),
+                'canton'       => $val('cantonAbbreviation', $node),
+                'municipality' => $val('municipalityId', $node),
+                'egid'         => $val('EGID', $node),
+                'last_check'   => $val('dateOfLastCheck', $node),
+            ];
+        }
+    }
+    // LEGAL zuerst (wie beim Geocoding), dann nach Vorhandensein einer Strasse.
+    usort($addresses, static fn(array $a, array $b): int =>
+        [$b['category'] === 'LEGAL', $b['street'] !== null] <=> [$a['category'] === 'LEGAL', $a['street'] !== null]);
+
+    $hrId = null;
+    $others = $xp->query("//*[local-name()='OtherOrganisationId']");
+    if ($others !== false) {
+        foreach ($others as $node) {
+            if ($node instanceof DOMNode && $val('organisationIdCategory', $node) === 'CH.HR') {
+                $hrId = $val('organisationId', $node);
+                break;
+            }
+        }
+    }
+    $vatNodes = $xp->query("//*[local-name()='uidVat']");
+    $vatNode = ($vatNodes !== false && $vatNodes->length > 0) ? $vatNodes->item(0) : null;
+    $vatUid = $vatNode instanceof DOMNode ? $val('uidOrganisationId', $vatNode) : null;
+
+    return [
+        'name'            => $val('organisationLegalName') ?? $val('organisationName'),
+        'additional_name' => $val('organisationAdditionalName'),
+        'legal_form'      => $val('legalForm'),
+        'hr_id'           => $hrId,
+        'uid_status'      => $val('uidregStatusEnterpriseDetail'),
+        'public_status'   => $val('uidregPublicStatus'),
+        'addresses'       => $addresses,
+        'hr_status'       => $val('commercialRegisterStatus'),
+        'hr_entry_status' => $val('commercialRegisterEntryStatus'),
+        'vat_status'      => $val('vatStatus'),
+        'vat_entry_status' => $val('vatEntryStatus'),
+        'vat_entry_date'  => $val('vatEntryDate'),
+        'vat_uid'         => $vatUid,
+    ];
+}
+
+/**
+ * Gespeicherte BFS-Antwort zu einer UID (Tabelle map_uid) oder null.
+ *
+ * @return array<string, mixed>|null
+ */
+function mapLoadUidRow(PDO $pdo, string $digits): ?array
+{
+    $stmt = $pdo->prepare('SELECT uid, status, legal_name, lat, lon, precision, raw_xml, error, ts_utc FROM map_uid WHERE uid = :uid');
+    $stmt->execute([':uid' => $digits]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * Menge der UIDs (9 Ziffern => true), die für diese Umgebung auf der Karte
+ * stehen. null, wenn die Karte aus ist, die Umgebung nicht dazugehört oder die
+ * Datenbank nicht lesbar ist: dann gibt es keine Kartenlinks.
+ *
+ * @param array<string, mixed> $config
+ * @return array<string, true>|null
+ */
+function mapLocatedUids(array $config, string $envKey): ?array
+{
+    $mapCfg = is_array($config['map'] ?? null) ? $config['map'] : [];
+    if (empty($mapCfg['enabled']) || !in_array($envKey, (array) ($mapCfg['environments'] ?? []), true)) {
+        return null;
+    }
+    try {
+        $dbPath = $config['history']['db_path'] ?? __DIR__ . '/storage/history.sqlite';
+        if (!is_string($dbPath) || !is_file($dbPath)) {
+            return null;
+        }
+        $pdo = historyDbConnect($dbPath);
+        mapEnsureSchema($pdo);
+        $stmt = $pdo->prepare("
+            SELECT DISTINCT e.uid FROM map_entries e
+            JOIN map_uid u ON u.uid = e.uid
+            WHERE e.env = :env AND u.status = 'ok' AND u.lat IS NOT NULL AND u.lon IS NOT NULL
+        ");
+        $stmt->execute([':env' => $envKey]);
+        $set = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+            if (is_string($uid)) {
+                $set[$uid] = true;
+            }
+        }
+        return $set;
+    } catch (Throwable) {
+        return null;
+    }
+}
+
+/**
+ * Kleine Aktionen hinter einer UID in der Tabelle: Details-Popup (ⓘ) und, wenn
+ * die UID auf der Karte steht, ein Link dorthin. Leer, wenn die UID ungültig ist.
+ *
+ * @param array<string, true>|null $located siehe mapLocatedUids()
+ */
+function mapUidActionsHtml(string $rawUid, string $envKey, ?array $located): string
+{
+    $digits = mapNormalizeUid($rawUid);
+    if ($digits === null) {
+        return '';
+    }
+    $html = ' <span class="uid-actions">'
+        . '<button type="button" class="uid-btn" data-uid-info="' . htmlspecialchars($digits) . '" data-uid-env="' . htmlspecialchars($envKey) . '"'
+        . ' title="' . htmlspecialchars(t('uid.details_title')) . '" aria-label="' . htmlspecialchars(t('uid.details_title')) . '">&#9432;</button>';
+    if ($located !== null && isset($located[$digits])) {
+        $html .= '<a class="uid-btn" href="' . htmlspecialchars('map.php?' . http_build_query(['env' => $envKey, 'focus' => $digits])) . '"'
+            . ' title="' . htmlspecialchars(t('uid.show_on_map')) . '" aria-label="' . htmlspecialchars(t('uid.show_on_map')) . '">&#128205;</a>';
+    }
+    return $html . '</span>';
+}
+
+/**
+ * Inhalt des UID-Popups (HTML-Fragment, alles escaped). Liest nur die
+ * gespeicherte BFS-Antwort, es gibt keine Live-Abfrage.
+ *
+ * @param array<string, mixed>|null $row Zeile aus map_uid oder null
+ */
+function mapUidInfoHtml(string $digits, ?array $row, string $envKey, bool $located): string
+{
+    $e = static fn(?string $v): string => htmlspecialchars((string) $v);
+    $uid = mapFormatUid($digits);
+    $html = '<div class="uid-info">';
+    $dl = static function (array $rows) use ($e): string {
+        $out = '<dl class="uid-dl">';
+        foreach ($rows as [$label, $value]) {
+            if ($value !== null && $value !== '') {
+                $out .= '<dt>' . $e($label) . '</dt><dd>' . $value . '</dd>';
+            }
+        }
+        return $out . '</dl>';
+    };
+
+    $status = is_array($row) ? (string) ($row['status'] ?? '') : '';
+    $details = ($row !== null && is_string($row['raw_xml'] ?? null)) ? mapBfsDetails($row['raw_xml']) : null;
+
+    if ($row === null) {
+        $html .= '<p class="uid-note">' . $e(t('uid.not_loaded')) . '</p>';
+    } elseif ($status === 'not_found') {
+        $html .= '<p class="uid-note">' . $e(t('uid.not_found')) . '</p>';
+    } elseif ($details === null) {
+        $html .= '<p class="uid-note">' . $e(t('uid.unavailable')) . '</p>';
+    } else {
+        $addr = $details['addresses'][0] ?? null;
+        $street = is_array($addr) ? trim(((string) $addr['street']) . ' ' . ((string) $addr['house_no'])) : '';
+        $place = is_array($addr) ? trim(((string) $addr['zip']) . ' ' . ((string) $addr['town'])) : '';
+        $addrHtml = $street !== '' || $place !== ''
+            ? $e($street) . ($street !== '' && $place !== '' ? '<br>' : '') . $e($place)
+              . (is_array($addr) && $addr['canton'] !== null ? ' (' . $e($addr['canton']) . ')' : '')
+            : null;
+        $others = [];
+        foreach (array_slice((array) $details['addresses'], 1) as $a) {
+            if (is_array($a)) {
+                $line = trim(implode(' ', array_filter([(string) $a['street'], (string) $a['house_no'], ',', (string) $a['zip'], (string) $a['town']])));
+                $others[] = $e(trim(($a['category'] !== '' ? $a['category'] . ': ' : '') . str_replace(' ,', ',', $line)));
+            }
+        }
+        $html .= '<h4 class="uid-name">' . $e($details['name'] ?? '') . '</h4>';
+        if ($details['additional_name'] !== null) {
+            $html .= '<p class="uid-sub">' . $e($details['additional_name']) . '</p>';
+        }
+        $html .= $dl([
+            [t('uid.uid'), $e($uid)],
+            [t('uid.legal_form'), $e(mapCodeLabel(MAP_LEGAL_FORMS, $details['legal_form']))],
+            [t('uid.address'), $addrHtml],
+            [t('uid.other_addresses'), $others === [] ? null : implode('<br>', $others)],
+            [t('uid.municipality'), is_array($addr) ? $e($addr['municipality']) : null],
+            [t('uid.egid'), is_array($addr) ? $e($addr['egid']) : null],
+            [t('uid.address_checked'), is_array($addr) ? $e($addr['last_check']) : null],
+            [t('uid.uid_status'), $e(mapCodeLabel(MAP_UID_STATUS, $details['uid_status'])) . ($details['public_status'] !== null ? ' &middot; ' . $e(mapCodeLabel(MAP_PUBLIC_STATUS, $details['public_status'])) : '')],
+            [t('uid.commercial_register'), $details['hr_status'] !== null
+                ? $e(mapCodeLabel(MAP_REGISTER_STATUS, $details['hr_status']))
+                  . ($details['hr_entry_status'] !== null ? ' (' . $e(mapCodeLabel(MAP_ENTRY_STATUS, $details['hr_entry_status'])) . ')' : '')
+                  . ($details['hr_id'] !== null ? '<br>' . $e(mapFormatChid($details['hr_id'])) : '')
+                : ($details['hr_id'] !== null ? $e(mapFormatChid($details['hr_id'])) : null)],
+            [t('uid.vat'), $details['vat_status'] !== null
+                ? $e(mapCodeLabel(MAP_REGISTER_STATUS, $details['vat_status']))
+                  . ($details['vat_entry_status'] !== null ? ' (' . $e(mapCodeLabel(MAP_ENTRY_STATUS, $details['vat_entry_status'])) . ')' : '')
+                  . ($details['vat_entry_date'] !== null ? '<br>' . $e(t('uid.since', [$details['vat_entry_date']])) : '')
+                  . ($details['vat_uid'] !== null ? '<br>' . $e(mapFormatUid((string) $details['vat_uid']) . ' MWST/TVA/IVA') : '')
+                : null],
+        ]);
+    }
+
+    if ($row !== null && is_numeric($row['ts_utc'] ?? null)) {
+        $html .= '<p class="uid-meta">' . $e(t('uid.fetched', [gmdate('d.m.Y', (int) $row['ts_utc'])])) . '</p>';
+    }
+    $html .= '<div class="uid-links">'
+        . '<a class="uid-link" href="' . $e(mapUidRegisterUrl($digits)) . '" target="_blank" rel="noopener noreferrer">' . $e(t('uid.open_register')) . ' &#8599;</a>';
+    if ($located) {
+        $html .= ' <a class="uid-link" href="' . $e('map.php?' . http_build_query(['env' => $envKey, 'focus' => $digits])) . '">' . $e(t('uid.show_on_map')) . '</a>';
+    }
+    return $html . '</div></div>';
 }
 
 // ---------------------------------------------------------------------------
