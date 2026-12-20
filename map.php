@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
-require __DIR__ . '/map_data.php';
+require_once __DIR__ . '/map_data.php';
 $config = require __DIR__ . '/config.php';
 
 $mapCfg  = is_array($config['map'] ?? null) ? $config['map'] : [];
@@ -50,6 +50,7 @@ $mapJson = json_encode([
     'tileUrl'     => (string) ($mapCfg['tile_url'] ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     'attribution' => (string) ($mapCfg['tile_attribution'] ?? ''),
     'explorerUrl' => $localeUrl,
+    'focus'       => mapNormalizeUid(requestString($_GET, 'focus')) ?? '',
     'labels'      => ['uid' => t('map.uid'), 'open' => t('map.open_explorer'), 'approx' => t('map.approx')],
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 

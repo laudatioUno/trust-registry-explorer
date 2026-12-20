@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
+require_once __DIR__ . '/map_data.php';
 require __DIR__ . '/result_view.php';
 $config = require __DIR__ . '/config.php';
 
@@ -262,6 +263,7 @@ if (!$defer) {
 
 <?= renderFooter($config) ?>
 <?= renderTourAssets() ?>
+<?= renderUidAssets() ?>
 
 <script>
 window.BR_CONFIG = <?= json_encode([
@@ -295,6 +297,9 @@ document.addEventListener('click', function (e) {
         if (!wasOpen) icon.classList.add('open');
         return;
     }
+
+    // UID-Aktionen (Details-Popup, Kartenlink) öffnen/schliessen nicht die Zeile.
+    if (target.closest('.uid-actions')) return;
 
     // Aufklappbare Zeilen
     var row = target.closest('tr.entry-row.expandable');

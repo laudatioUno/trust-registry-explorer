@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
+require_once __DIR__ . '/map_data.php';
 $config = require __DIR__ . '/config.php';
 
 /*
@@ -121,13 +122,14 @@ if ($isDid) {
                                     <span class="val"><?= htmlspecialchars($didSearch['entity_name']) ?></span>
                                 </div>
                             <?php endif; ?>
+                            <?php $uidLocated ??= mapLocatedUids($config, $envKey); ?>
                             <dl class="br-dl">
                                 <?php foreach ($config['apis']['idTS']['columns'] as $col):
                                     if (!in_array($col['type'], ['registry_ids', 'status_badge', 'validity_badge'], true)) { continue; }
                                 ?>
                                     <dt><?= htmlspecialchars($col['label']) ?></dt>
                                     <dd>
-                                        <?php if ($col['type'] === 'registry_ids'): ?><?= formatRegistryIdsCell(getPath($hit, $col['key'])) ?>
+                                        <?php if ($col['type'] === 'registry_ids'): ?><?= formatRegistryIdsCell(getPath($hit, $col['key']), $envKey, $uidLocated) ?>
                                         <?php elseif ($col['type'] === 'status_badge'): ?><?= formatStatusBadgeCell($hit) ?>
                                         <?php else: ?><?= formatValidityBadgeCell($hit) ?>
                                         <?php endif; ?>
@@ -209,6 +211,7 @@ if ($isDid) {
 
 <?= renderFooter($config) ?>
 <?= renderTourAssets() ?>
+<?= renderUidAssets() ?>
 
 <script>
 window.BR_CONFIG = <?= json_encode([

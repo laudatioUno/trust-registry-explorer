@@ -1014,11 +1014,32 @@ function formatMultilangCell(array $entry, string $prefix): string
 }
 
 /**
+ * Dialog + Script für das UID-Popup (Explorer und Inspect). Die Inhalte kommen
+ * per fetch() von uid_info.php.
+ */
+function renderUidAssets(): string
+{
+    $cfg = json_encode([
+        'endpoint' => 'uid_info.php',
+        'i18n'     => ['loading' => t('uid.loading'), 'error' => t('uid.error')],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+    return '<dialog class="uid-dialog" id="uidDialog" aria-labelledby="uidDialogTitle">'
+        . '<div class="uid-dialog-head"><h3 id="uidDialogTitle">' . htmlspecialchars(t('uid.title')) . '</h3>'
+        . '<button type="button" class="uid-dialog-close" data-uid-close aria-label="' . htmlspecialchars(t('uid.close')) . '">&times;</button></div>'
+        . '<div class="uid-dialog-body" id="uidDialogBody" aria-live="polite"></div></dialog>' . "\n"
+        . '<script>window.UID_CONFIG = ' . $cfg . ';</script>' . "\n"
+        . '<script src="' . htmlspecialchars(assetUrl('uid-info.js')) . '"></script>' . "\n";
+}
+
+/**
  * Rendert eine "registry_ids"-Zelle: Liste von {type, value}-Objekten,
  * eine Zeile pro Eintrag ("TYPE: Wert"). Ein leerer Wert wird explizit
- * als "(leer)" markiert statt eine leere Zelle zu zeigen.
+ * als "(leer)" markiert statt eine leere Zelle zu zeigen. Mit $uidEnv bekommt
+ * eine UID Aktionen (Details-Popup, Kartenlink; siehe mapUidActionsHtml()).
+ *
+ * @param array<string, true>|null $located
  */
-function formatRegistryIdsCell(mixed $value): string
+function formatRegistryIdsCell(mixed $value, ?string $uidEnv = null, ?array $located = null): string
 {
     if (!is_array($value) || $value === []) {
         return '-';
@@ -1031,7 +1052,8 @@ function formatRegistryIdsCell(mixed $value): string
         $type = $item['type'] ?? '?';
         $val  = $item['value'] ?? null;
         $rendered = ($val === '') ? '<span class="value-empty">' . htmlspecialchars(t('cell.empty')) . '</span>' : htmlspecialchars((string) $val);
-        $lines[] = htmlspecialchars((string) $type) . ': ' . $rendered;
+        $actions = ($uidEnv !== null && strtoupper((string) $type) === 'UID' && is_scalar($val)) ? mapUidActionsHtml((string) $val, $uidEnv, $located) : '';
+        $lines[] = htmlspecialchars((string) $type) . ': ' . $rendered . $actions;
     }
     return $lines !== [] ? implode('<br>', $lines) : '-';
 }
@@ -2791,3 +2813,6 @@ function renderInfoIcon(string $key, bool $mobileOnly = false): string
         . '<span class="info-tooltip">' . htmlspecialchars($text) . '</span>'
         . '</span>';
 }
+
+// UID-Aktionen (mapUidActionsHtml) liegen bei den Kartenfunktionen.
+require_once __DIR__ . '/map_data.php';

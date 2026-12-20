@@ -137,6 +137,7 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
     <?php endif; ?>
 
     <?php
+    $uidLocated = $apiKey === 'idTS' ? mapLocatedUids($config, $envKey) : null;
     $nc = !empty($apiCfg['flag_from']) ? loadNonComplianceIndex($config, $envKey, (string) $apiCfg['flag_from']) : null;
     ?>
     <?php if ($nc !== null && !$nc['available']): ?>
@@ -225,7 +226,7 @@ $specUrl      = $config['apis'][$apiKey]['doc_url'] ?? null;
                             <?php if ($col['type'] === 'multilang'): ?>
                                 <?= formatMultilangCell($entry, $col['key']) ?>
                             <?php elseif ($col['type'] === 'registry_ids'): ?>
-                                <?= formatRegistryIdsCell(getPath($entry, $col['key'])) ?>
+                                <?= formatRegistryIdsCell(getPath($entry, $col['key']), $apiKey === 'idTS' ? $envKey : null, $uidLocated) ?>
                             <?php elseif ($col['type'] === 'status_badge'): ?>
                                 <?= formatStatusBadgeCell($entry) ?> <?= renderInfoIcon('status', true) ?>
                             <?php elseif ($col['type'] === 'vct_values'): ?>
