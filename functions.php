@@ -1298,7 +1298,7 @@ function renderDetailScalar(mixed $value): string
  * einen Blick sichtbar, welche Sprachvarianten/Felder bei welchem Eintrag
  * überhaupt existieren.
  */
-function renderDetailTree(mixed $data, array $dateKeys = ['nbf', 'exp', 'iat']): string
+function renderDetailTree(mixed $data, array $dateKeys = ['nbf', 'exp', 'iat'], bool $sort = true): string
 {
     if (!is_array($data)) {
         return renderDetailScalar($data);
@@ -1309,6 +1309,9 @@ function renderDetailTree(mixed $data, array $dateKeys = ['nbf', 'exp', 'iat']):
     }
 
     if (isAssocArray($data)) {
+        if ($sort) {
+            $data = sortDetailKeys($data);
+        }
         $html = '<table class="detail-kv">';
         foreach ($data as $key => $value) {
             if ($key === '_jwt_header' || $key === '_jwt' || $key === '_status_value' || $key === '_status_label' || $key === '_status_error' || $key === '_entity_name') {
@@ -1320,7 +1323,7 @@ function renderDetailTree(mixed $data, array $dateKeys = ['nbf', 'exp', 'iat']):
                 $rendered = htmlspecialchars(formatUnixTimestamp($value))
                     . ' <span class="detail-raw">(' . htmlspecialchars((string) $value) . ')</span>';
             } elseif (is_array($value)) {
-                $rendered = renderDetailTree($value, $dateKeys);
+                $rendered = renderDetailTree($value, $dateKeys, $sort);
             } else {
                 $rendered = renderDetailScalar($value);
             }
@@ -1335,10 +1338,70 @@ function renderDetailTree(mixed $data, array $dateKeys = ['nbf', 'exp', 'iat']):
     foreach ($data as $value) {
         $isObject = is_array($value);
         $itemClass = $isObject ? 'is-object' : 'is-scalar';
-        $html .= '<li class="' . $itemClass . '">' . ($isObject ? renderDetailTree($value, $dateKeys) : renderDetailScalar($value)) . '</li>';
+        $html .= '<li class="' . $itemClass . '">' . ($isObject ? renderDetailTree($value, $dateKeys, $sort) : renderDetailScalar($value)) . '</li>';
     }
     $html .= '</ul>';
     return $html;
+}
+
+/**
+ * Feste, logische Reihenfolge der Felder in der aufbereiteten Detailansicht.
+ * Die Registry schreibt die JSON-Felder pro Eintrag in wechselnder Reihenfolge;
+ * damit alle Ansichten gleich aussehen, wird beim Anzeigen sortiert (die
+ * Rohdaten-Ansicht bleibt unverändert). Gilt auf jeder Verschachtelungsebene:
+ * 1. DETAIL_KEY_HEAD  – Identität, Beschreibung, Inhalt (in dieser Reihenfolge)
+ * 2. unbekannte Felder – alphabetisch
+ * 3. DETAIL_KEY_TAIL  – Gültigkeit und Status
+ * Sprachvarianten ("purpose_name#de-CH") stehen direkt unter ihrem Grundfeld.
+ * Listen behalten ihre Reihenfolge.
+ */
+const DETAIL_KEY_HEAD = [
+    'iss', 'sub', 'actor',
+    'entity_name', 'name', 'purpose_name', 'purpose_description', 'description',
+    'is_state_actor', 'registry_ids', 'can_issue', 'authorized_fields', 'non_compliant_actors',
+    'request', 'id', 'type', 'scope', 'value', 'query', 'credentials', 'format', 'meta',
+    'vct', 'vct_name', 'vct_values', 'claims', 'path', 'values', 'trusted_authorities',
+    'require_cryptographic_holder_binding', 'reason', 'flagged_at',
+];
+const DETAIL_KEY_TAIL = ['iat', 'nbf', 'exp', 'jti', 'status', 'status_list', 'uri', 'idx'];
+const DETAIL_LANG_ORDER = ['de' => 1, 'fr' => 2, 'it' => 3, 'rm' => 4, 'en' => 5];
+
+/**
+ * @param array<array-key, mixed> $data
+ * @return array<array-key, mixed>
+ */
+function sortDetailKeys(array $data): array
+{
+    $head = array_flip(DETAIL_KEY_HEAD);
+    $tail = array_flip(DETAIL_KEY_TAIL);
+    $sortKey = static function (string $key) use ($head, $tail): array {
+        $parts = explode('#', $key, 2);
+        $base = $parts[0];
+        $lang = $parts[1] ?? '';
+        if (isset($head[$base])) {
+            $group = 0;
+            $pos = $head[$base];
+        } elseif (isset($tail[$base])) {
+            $group = 2;
+            $pos = $tail[$base];
+        } else {
+            $group = 1;
+            $pos = 0;
+        }
+        $langRank = $lang === '' ? 0 : (DETAIL_LANG_ORDER[strtolower(explode('-', $lang)[0])] ?? 6);
+        return [$group, $pos, strtolower($base), $langRank, $lang];
+    };
+    $origKey = [];
+    foreach (array_keys($data) as $k) {
+        $origKey[(string) $k] = $k;
+    }
+    $sorted = array_keys($origKey);
+    usort($sorted, static fn(string $a, string $b): int => $sortKey($a) <=> $sortKey($b));
+    $out = [];
+    foreach ($sorted as $key) {
+        $out[$origKey[$key]] = $data[$origKey[$key]];
+    }
+    return $out;
 }
 
 /**
@@ -1357,7 +1420,7 @@ function renderEntryDetail(array $entry, bool $showHeader = true): string
 
     $html = '';
     if ($showHeader && $header !== null) {
-        $html .= '<div class="detail-section"><h4>' . htmlspecialchars(t('detail.jwt_header')) . '</h4>' . renderDetailTree($header) . '</div>';
+        $html .= '<div class="detail-section"><h4>' . htmlspecialchars(t('detail.jwt_header')) . '</h4>' . renderDetailTree($header, ['nbf', 'exp', 'iat'], false) . '</div>';
     }
     $html .= '<div class="detail-section"><h4>' . htmlspecialchars(t('detail.payload_full')) . '</h4>' . renderDetailTree($entry) . '</div>';
 
