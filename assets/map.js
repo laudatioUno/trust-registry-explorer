@@ -11,6 +11,7 @@
 
     var group = (typeof L.markerClusterGroup === 'function') ? L.markerClusterGroup({ showCoverageOnHover: false }) : L.layerGroup();
     var bounds = [];
+    var markers = {};
 
     function node(tag, text, cls) {
         var n = document.createElement(tag);
@@ -40,8 +41,21 @@
         var m = L.marker([p.lat, p.lon], { title: p.names.map(function (n) { return n.name; }).join(', ') });
         m.bindPopup(function () { return popup(p); });
         group.addLayer(m);
+        markers[String(p.uid).replace(/\D/g, '')] = { marker: m, lat: p.lat, lon: p.lon };
         bounds.push([p.lat, p.lon]);
     });
     group.addTo(map);
-    if (bounds.length > 0) { map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 }); }
+
+    // ?focus=<UID>: auf diese Firma zoomen und ihr Popup öffnen (Link aus der Tabelle).
+    var target = data.focus ? markers[data.focus] : null;
+    if (target) {
+        map.setView([target.lat, target.lon], 17);
+        if (typeof group.zoomToShowLayer === 'function') {
+            group.zoomToShowLayer(target.marker, function () { target.marker.openPopup(); });
+        } else {
+            target.marker.openPopup();
+        }
+    } else if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+    }
 }());
