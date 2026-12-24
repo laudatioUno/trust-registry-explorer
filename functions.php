@@ -960,6 +960,22 @@ function formatIsoTimestamp(mixed $isoString): string
 }
 
 /**
+ * Grösse in Bytes lesbar: "812 B", "3.2 KB", "1.4 MB" (1 KB = 1024 Bytes,
+ * eine Nachkommastelle, Dezimaltrennzeichen je nach Sprache).
+ */
+function formatByteSize(int $bytes): string
+{
+    $sep = currentLang() === 'en' ? '.' : ',';
+    if ($bytes < 1024) {
+        return $bytes . ' B';
+    }
+    if ($bytes < 1024 * 1024) {
+        return number_format($bytes / 1024, 1, $sep, '') . ' KB';
+    }
+    return number_format($bytes / (1024 * 1024), 1, $sep, '') . ' MB';
+}
+
+/**
  * Formatiert einen Zellenwert gemäss Spaltentyp für die Anzeige (bereits escaped).
  */
 function formatCellValue(mixed $value, string $type): string
@@ -969,6 +985,8 @@ function formatCellValue(mixed $value, string $type): string
     }
     return match ($type) {
         'unix'     => htmlspecialchars(formatUnixTimestamp($value)),
+        // Grösse des Original-JWT (Feld '_jwt'), Base64URL-String in Bytes.
+        'jwt_size' => is_string($value) ? htmlspecialchars(formatByteSize(strlen($value))) : '-',
         'iso'      => htmlspecialchars(formatIsoTimestamp($value)),
         'list'     => is_array($value) ? htmlspecialchars(implode(', ', $value)) : htmlspecialchars((string) $value),
         // Zeigt einen PHP-Bool literal als "true"/"false" (keine Übersetzung, 1:1 wie im JWT).
@@ -1594,6 +1612,7 @@ function getSortValue(array $entry, array $col): int|float|string
 {
     return match ($col['type']) {
         'unix' => (int) (getPath($entry, $col['key']) ?? PHP_INT_MIN),
+        'jwt_size' => strlen((string) (getPath($entry, $col['key']) ?? '')),
         'iso' => (function () use ($entry, $col) {
             $v = getPath($entry, $col['key']);
             if ($v === null || $v === '' || $v === false) {

@@ -208,6 +208,7 @@ return [
         // und direkt in config.php hinterlegt (kein Key nötig).
         'col.flagged_at' => 'Geflaggt am',
         'col.issued_at' => 'Ausgestellt am',
+        'col.size' => 'Grösse',
         'col.reason_de'  => 'Grund (DE)',
         'col.reason_en'  => 'Grund (EN)',
         'col.reason_fr'  => 'Grund (FR)',
@@ -507,6 +508,7 @@ return [
 
         'col.flagged_at' => 'Flagged At',
         'col.issued_at' => 'Issued at',
+        'col.size' => 'Size',
         'col.reason_de'  => 'Reason (DE)',
         'col.reason_en'  => 'Reason (EN)',
         'col.reason_fr'  => 'Reason (FR)',
@@ -804,6 +806,7 @@ return [
 
         'col.flagged_at' => 'Signalé le',
         'col.issued_at' => 'Émis le',
+        'col.size' => 'Taille',
         'col.reason_de'  => 'Motif (DE)',
         'col.reason_en'  => 'Motif (EN)',
         'col.reason_fr'  => 'Motif (FR)',
