@@ -960,6 +960,22 @@ function formatIsoTimestamp(mixed $isoString): string
 }
 
 /**
+ * Grösse in Bytes lesbar: "812 B", "3.2 KB", "1.4 MB" (1 KB = 1024 Bytes,
+ * eine Nachkommastelle, Dezimaltrennzeichen je nach Sprache).
+ */
+function formatByteSize(int $bytes): string
+{
+    $sep = currentLang() === 'en' ? '.' : ',';
+    if ($bytes < 1024) {
+        return $bytes . ' B';
+    }
+    if ($bytes < 1024 * 1024) {
+        return number_format($bytes / 1024, 1, $sep, '') . ' KB';
+    }
+    return number_format($bytes / (1024 * 1024), 1, $sep, '') . ' MB';
+}
+
+/**
  * Formatiert einen Zellenwert gemäss Spaltentyp für die Anzeige (bereits escaped).
  */
 function formatCellValue(mixed $value, string $type): string
@@ -969,6 +985,8 @@ function formatCellValue(mixed $value, string $type): string
     }
     return match ($type) {
         'unix'     => htmlspecialchars(formatUnixTimestamp($value)),
+        // Grösse des Original-JWT (Feld '_jwt'), Base64URL-String in Bytes.
+        'jwt_size' => is_string($value) ? htmlspecialchars(formatByteSize(strlen($value))) : '-',
         'iso'      => htmlspecialchars(formatIsoTimestamp($value)),
         'list'     => is_array($value) ? htmlspecialchars(implode(', ', $value)) : htmlspecialchars((string) $value),
         // Zeigt einen PHP-Bool literal als "true"/"false" (keine Übersetzung, 1:1 wie im JWT).
@@ -1594,6 +1612,7 @@ function getSortValue(array $entry, array $col): int|float|string
 {
     return match ($col['type']) {
         'unix' => (int) (getPath($entry, $col['key']) ?? PHP_INT_MIN),
+        'jwt_size' => strlen((string) (getPath($entry, $col['key']) ?? '')),
         'iso' => (function () use ($entry, $col) {
             $v = getPath($entry, $col['key']);
             if ($v === null || $v === '' || $v === false) {
@@ -1864,7 +1883,7 @@ function httpGetStatus(string $url, int $timeout = 10): array
     $body = curl_exec($ch);
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     return [
         'code'  => $code,
@@ -2172,6 +2191,9 @@ function fetchBaseRegistryEntry(string $registryUrl, string $did, string $pathTe
         return ['status' => 'unavailable', 'error' => $e->getMessage()] + $base;
     }
 
+    // Grösse des did.jsonl, wie es das Wallet vom Base Registry abruft (Body in Bytes).
+    $log['bytes'] = strlen($resp['body']);
+
     return ['status' => $log['deactivated'] ? 'deactivated' : 'found', 'raw' => trim($resp['body']), 'log' => $log] + $base;
 }
 
@@ -2240,9 +2262,22 @@ function baseRegistryMethodLabel(?string $method): string
     return (string) preg_replace('/^(did:[a-z0-9]+):(.+)$/i', '$1 $2', $method);
 }
 
-function baseRegistryVersionsLabel(int $versions): string
+function baseRegistryVersionsLabel(int $versions, ?int $bytes = null): string
 {
-    return t($versions === 1 ? 'base.versions_one' : 'base.versions_many', [$versions]);
+    $label = t($versions === 1 ? 'base.versions_one' : 'base.versions_many', [$versions]);
+    return $bytes === null ? $label : $label . ' · ' . formatByteSize($bytes);
+}
+
+/**
+ * Chip-Text einer Base-Registry-Abfrage: Versionen und Grösse des DID-Logs,
+ * sonst der Status.
+ */
+function baseRegistryChipLabel(array $res): string
+{
+    if ($res['status'] === 'found' && $res['log'] !== null) {
+        return baseRegistryVersionsLabel((int) $res['log']['versions'], isset($res['log']['bytes']) ? (int) $res['log']['bytes'] : null);
+    }
+    return baseRegistryStatusLabel((string) $res['status']);
 }
 
 function baseRegistryStatusLabel(string $status): string
@@ -2290,9 +2325,7 @@ function baseRegistryShorten(?string $value): string
 function renderBaseRegistryChip(array $res): string
 {
     $status = $res['status'];
-    $label = ($status === 'found' && $res['log'] !== null)
-        ? baseRegistryVersionsLabel((int) $res['log']['versions'])
-        : baseRegistryStatusLabel($status);
+    $label = baseRegistryChipLabel($res);
     $class = 'br-chip ' . baseRegistryStatusClass($status);
     $title = $status === 'unavailable' ? baseRegistryMessage($res) : ($status === 'external' ? t('base.hint.external') : '');
 
@@ -2332,6 +2365,7 @@ function renderBaseRegistrySummary(array $res): string
         [t('common.status'),            $statusBadge],
         [t('base.field.method'),        htmlspecialchars(baseRegistryMethodLabel($log['method']))],
         [t('base.field.versions'),      '<strong>' . (int) $log['versions'] . '</strong>'],
+        [t('base.field.size'),          isset($log['bytes']) ? htmlspecialchars(formatByteSize((int) $log['bytes'])) . ' <span class="br-sub">(' . (int) $log['bytes'] . ' B)</span>' : '-'],
         [t('base.field.created'),       htmlspecialchars(formatIsoTimestamp($log['created']))],
         [t('base.field.last_update'),   htmlspecialchars(formatIsoTimestamp($log['last_update']))],
         [t('base.field.keys'),          htmlspecialchars($keysText)],

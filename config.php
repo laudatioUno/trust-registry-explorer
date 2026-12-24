@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.20',
+    'version'  => '1.2.21',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -83,6 +83,7 @@ $config = [
                 ['key' => 'is_state_actor', 'label' => 'is_state_actor',   'type' => 'raw_bool'],
                 ['key' => 'registry_ids',   'label' => 'Registry IDs',     'type' => 'registry_ids'],
                 ['key' => 'iat',            'label' => t('col.issued_at'), 'type' => 'unix'],
+                ['key' => '_jwt', 'label' => t('col.size'), 'type' => 'jwt_size', 'class' => 'cell-num'],
                 ['key' => '_status_value',  'label' => t('common.status'),           'type' => 'status_badge'],
                 ['key' => 'validity',       'label' => t('common.validity'),         'type' => 'validity_badge'],
             ],
@@ -154,6 +155,7 @@ $config = [
                 ['key' => 'vct_values',   'label' => 'VCT Values',       'type' => 'vct_values'],
                 ['key' => 'request.query.credentials.0.format', 'label' => 'Format', 'type' => 'text'],
                 ['key' => 'iat',          'label' => t('col.issued_at'), 'type' => 'unix'],
+                ['key' => '_jwt', 'label' => t('col.size'), 'type' => 'jwt_size', 'class' => 'cell-num'],
                 ['key' => 'validity',     'label' => t('common.validity'),         'type' => 'validity_badge'],
             ],
             'doc_url'           => 'https://swiyu-admin-ch.github.io/specifications/trust-protocol-v2-0/#verification-query-public-statement-vqps',
@@ -174,6 +176,7 @@ $config = [
                 ['key' => '_entity_name', 'label' => 'Name (from idTS)',      'type' => 'text'],
                 ['key' => 'can_issue',    'label' => 'Can Issue',             'type' => 'can_issue'],
                 ['key' => 'iat',          'label' => t('col.issued_at'),      'type' => 'unix'],
+                ['key' => '_jwt', 'label' => t('col.size'), 'type' => 'jwt_size', 'class' => 'cell-num'],
                 ['key' => '_status_value','label' => t('common.status'), 'type' => 'status_badge'],
                 ['key' => 'validity',     'label' => t('common.validity'),              'type' => 'validity_badge'],
             ],
@@ -196,6 +199,7 @@ $config = [
                 ['key' => '_entity_name',      'label' => 'Name (from idTS)',    'type' => 'text'],
                 ['key' => 'authorized_fields', 'label' => 'Authorized Fields',   'type' => 'list'],
                 ['key' => 'iat',               'label' => t('col.issued_at'),    'type' => 'unix'],
+                ['key' => '_jwt', 'label' => t('col.size'), 'type' => 'jwt_size', 'class' => 'cell-num'],
                 ['key' => '_status_value',     'label' => t('common.status'),              'type' => 'status_badge'],
                 ['key' => 'validity',          'label' => t('common.validity'),            'type' => 'validity_badge'],
             ],

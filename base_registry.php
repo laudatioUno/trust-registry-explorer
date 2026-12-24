@@ -70,8 +70,6 @@ if ($view === 'detail') {
     $html = renderBaseRegistryChip($res);
 }
 
-$label = ($res['status'] === 'found' && $res['log'] !== null)
-    ? baseRegistryVersionsLabel((int) $res['log']['versions'])
-    : baseRegistryStatusLabel($res['status']);
+$label = baseRegistryChipLabel($res);
 
 brJson(['status' => $res['status'], 'label' => $label, 'html' => $html]);

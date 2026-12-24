@@ -26,8 +26,8 @@ $seriesParam = isset($_GET['series']) && is_string($_GET['series']) ? $_GET['ser
 $selectedSeries = [];
 if ($seriesParam !== null && $seriesParam !== '') {
     foreach (explode(',', $seriesParam) as $pair) {
-        [$e, $a] = array_pad(explode(':', $pair, 2), 2, null);
-        if ($e !== null && $a !== null && isset($config['environments'][$e]) && isset($config['apis'][$a])) {
+        [$e, $a] = array_pad(explode(':', $pair, 2), 2, '');
+        if ($e !== '' && $a !== '' && isset($config['environments'][$e]) && isset($config['apis'][$a])) {
             $selectedSeries[] = ['env' => $e, 'api' => $a];
         }
     }

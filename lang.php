@@ -208,6 +208,7 @@ return [
         // und direkt in config.php hinterlegt (kein Key nötig).
         'col.flagged_at' => 'Geflaggt am',
         'col.issued_at' => 'Ausgestellt am',
+        'col.size' => 'Grösse',
         'col.reason_de'  => 'Grund (DE)',
         'col.reason_en'  => 'Grund (EN)',
         'col.reason_fr'  => 'Grund (FR)',
@@ -285,6 +286,7 @@ return [
         'base.retry'               => 'Erneut versuchen',
         'base.field.method'        => 'Methode',
         'base.field.versions'      => 'Versionen',
+        'base.field.size'          => 'Grösse DID-Log (did.jsonl)',
         'base.field.created'       => 'Erstellt',
         'base.field.last_update'   => 'Letzte Änderung',
         'base.field.keys'          => 'Schlüssel',
@@ -507,6 +509,7 @@ return [
 
         'col.flagged_at' => 'Flagged At',
         'col.issued_at' => 'Issued at',
+        'col.size' => 'Size',
         'col.reason_de'  => 'Reason (DE)',
         'col.reason_en'  => 'Reason (EN)',
         'col.reason_fr'  => 'Reason (FR)',
@@ -582,6 +585,7 @@ return [
         'base.retry'               => 'Retry',
         'base.field.method'        => 'Method',
         'base.field.versions'      => 'Versions',
+        'base.field.size'          => 'DID log size (did.jsonl)',
         'base.field.created'       => 'Created',
         'base.field.last_update'   => 'Last update',
         'base.field.keys'          => 'Keys',
@@ -804,6 +808,7 @@ return [
 
         'col.flagged_at' => 'Signalé le',
         'col.issued_at' => 'Émis le',
+        'col.size' => 'Taille',
         'col.reason_de'  => 'Motif (DE)',
         'col.reason_en'  => 'Motif (EN)',
         'col.reason_fr'  => 'Motif (FR)',
@@ -879,6 +884,7 @@ return [
         'base.retry'               => 'Réessayer',
         'base.field.method'        => 'Méthode',
         'base.field.versions'      => 'Versions',
+        'base.field.size'          => 'Taille du journal DID (did.jsonl)',
         'base.field.created'       => 'Créé le',
         'base.field.last_update'   => 'Dernière modification',
         'base.field.keys'          => 'Clés',

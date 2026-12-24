@@ -299,3 +299,4 @@ dialog.uid-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .uid-link { display: inline-block; padding: 6px 14px; border: 1px solid var(--accent-soft); border-radius: 20px; color: var(--accent); text-decoration: none; font-size: 13px; }
 .uid-link:hover { background: var(--accent-soft-2); }
 @media (max-width: 480px) { .uid-dl { grid-template-columns: 1fr; gap: 0; } .uid-dl dd { margin-bottom: 8px; } }
+td.cell-num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
