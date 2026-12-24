@@ -2198,6 +2198,23 @@ function fetchBaseRegistryEntry(string $registryUrl, string $did, string $pathTe
 }
 
 /**
+ * Startet die Session für den Base-Registry-Cache. Läuft der Aufruf nicht
+ * innerhalb einer schon gestarteten Session (AJAX-Endpunkt base_registry.php),
+ * wird eine eigene, kleine Session benutzt: Die Haupt-Session hält die
+ * kompletten Tabellen-Caches (kann viele MB gross werden) und würde bei jedem
+ * der parallelen Chip-Aufrufe vollständig gelesen und wieder geschrieben
+ * ("Allowed memory size exhausted" in session_write_close()).
+ */
+function baseRegistrySessionStart(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    session_name('trust_explorer_br');
+    session_start();
+}
+
+/**
  * Wie fetchBaseRegistryEntry, aber mit Session-Cache für die kompakte Form
  * (ohne Rohantwort — hält die Session klein, auch bei 200 Tabellenzeilen).
  * Nur endgültige Antworten (found/deactivated/not_found) werden gecacht; ein
@@ -2208,9 +2225,7 @@ function fetchBaseRegistryEntry(string $registryUrl, string $did, string $pathTe
  */
 function getBaseRegistryCached(string $envKey, string $registryUrl, string $did, bool $forceRefresh, int $ttl, bool $releaseSessionLock = false, string $pathTemplate = '/api/v1/did/%s/did.jsonl'): array
 {
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
-    }
+    baseRegistrySessionStart();
 
     $key = $envKey . '::' . $did;
     $cached = $_SESSION['trust_explorer_base_cache'][$key] ?? null;
@@ -2233,9 +2248,7 @@ function getBaseRegistryCached(string $envKey, string $registryUrl, string $did,
     $result = fetchBaseRegistryEntry($registryUrl, $did, $pathTemplate);
 
     if (in_array($result['status'], ['found', 'deactivated', 'not_found'], true)) {
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
+        baseRegistrySessionStart();
         $compact = $result;
         $compact['raw'] = null;
         $_SESSION['trust_explorer_base_cache'][$key] = [
