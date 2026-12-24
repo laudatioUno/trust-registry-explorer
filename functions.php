@@ -2191,6 +2191,9 @@ function fetchBaseRegistryEntry(string $registryUrl, string $did, string $pathTe
         return ['status' => 'unavailable', 'error' => $e->getMessage()] + $base;
     }
 
+    // Grösse des did.jsonl, wie es das Wallet vom Base Registry abruft (Body in Bytes).
+    $log['bytes'] = strlen($resp['body']);
+
     return ['status' => $log['deactivated'] ? 'deactivated' : 'found', 'raw' => trim($resp['body']), 'log' => $log] + $base;
 }
 
@@ -2259,9 +2262,22 @@ function baseRegistryMethodLabel(?string $method): string
     return (string) preg_replace('/^(did:[a-z0-9]+):(.+)$/i', '$1 $2', $method);
 }
 
-function baseRegistryVersionsLabel(int $versions): string
+function baseRegistryVersionsLabel(int $versions, ?int $bytes = null): string
 {
-    return t($versions === 1 ? 'base.versions_one' : 'base.versions_many', [$versions]);
+    $label = t($versions === 1 ? 'base.versions_one' : 'base.versions_many', [$versions]);
+    return $bytes === null ? $label : $label . ' · ' . formatByteSize($bytes);
+}
+
+/**
+ * Chip-Text einer Base-Registry-Abfrage: Versionen und Grösse des DID-Logs,
+ * sonst der Status.
+ */
+function baseRegistryChipLabel(array $res): string
+{
+    if ($res['status'] === 'found' && $res['log'] !== null) {
+        return baseRegistryVersionsLabel((int) $res['log']['versions'], isset($res['log']['bytes']) ? (int) $res['log']['bytes'] : null);
+    }
+    return baseRegistryStatusLabel((string) $res['status']);
 }
 
 function baseRegistryStatusLabel(string $status): string
@@ -2309,9 +2325,7 @@ function baseRegistryShorten(?string $value): string
 function renderBaseRegistryChip(array $res): string
 {
     $status = $res['status'];
-    $label = ($status === 'found' && $res['log'] !== null)
-        ? baseRegistryVersionsLabel((int) $res['log']['versions'])
-        : baseRegistryStatusLabel($status);
+    $label = baseRegistryChipLabel($res);
     $class = 'br-chip ' . baseRegistryStatusClass($status);
     $title = $status === 'unavailable' ? baseRegistryMessage($res) : ($status === 'external' ? t('base.hint.external') : '');
 
@@ -2351,6 +2365,7 @@ function renderBaseRegistrySummary(array $res): string
         [t('common.status'),            $statusBadge],
         [t('base.field.method'),        htmlspecialchars(baseRegistryMethodLabel($log['method']))],
         [t('base.field.versions'),      '<strong>' . (int) $log['versions'] . '</strong>'],
+        [t('base.field.size'),          isset($log['bytes']) ? htmlspecialchars(formatByteSize((int) $log['bytes'])) . ' <span class="br-sub">(' . (int) $log['bytes'] . ' B)</span>' : '-'],
         [t('base.field.created'),       htmlspecialchars(formatIsoTimestamp($log['created']))],
         [t('base.field.last_update'),   htmlspecialchars(formatIsoTimestamp($log['last_update']))],
         [t('base.field.keys'),          htmlspecialchars($keysText)],
