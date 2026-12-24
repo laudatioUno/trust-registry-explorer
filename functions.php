@@ -1883,7 +1883,7 @@ function httpGetStatus(string $url, int $timeout = 10): array
     $body = curl_exec($ch);
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     return [
         'code'  => $code,

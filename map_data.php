@@ -188,7 +188,7 @@ function mapHttp(string $url, ?string $postBody, array $headers, int $timeout = 
     $body = curl_exec($ch);
     $errNo = curl_errno($ch);
     $err = curl_error($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
     if ($errNo !== 0) {
         throw new RuntimeException("curl error $errNo: $err");
