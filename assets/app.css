@@ -300,3 +300,10 @@ dialog.uid-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .uid-link:hover { background: var(--accent-soft-2); }
 @media (max-width: 480px) { .uid-dl { grid-template-columns: 1fr; gap: 0; } .uid-dl dd { margin-bottom: 8px; } }
 td.cell-num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* KI-Suche (Suche in Alltagssprache) */
+.ai-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.ai-search input[type="text"] { flex: 1 1 320px; min-width: 0; }
+.ai-search-msg { font-size: 13px; color: var(--text-2); }
+.ai-search-msg.is-error { color: var(--danger, #c0392b); }
+.ai-search-hint { flex-basis: 100%; color: var(--text-3); font-size: 12px; }

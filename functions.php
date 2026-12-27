@@ -1032,6 +1032,39 @@ function formatMultilangCell(array $entry, string $prefix): string
 }
 
 /**
+ * Eingabefeld "Suche in Alltagssprache" (nur wenn die KI aktiviert ist,
+ * sonst leer). Das Script schickt den Satz an ai_search.php und öffnet die
+ * zurückgelieferte Explorer-URL.
+ */
+function renderAiSearch(array $config, string $envKey, ?string $apiKey): string
+{
+    if (!aiEnabled($config)) {
+        return '';
+    }
+    $cfg = json_encode([
+        'endpoint' => 'ai_search.php',
+        'i18n'     => [
+            'working'      => t('ai.working'),
+            'not_understood' => t('ai.err.not_understood'),
+            'text'         => t('ai.err.text'),
+            'daily'        => t('ai.err.limit'),
+            'visitor'      => t('ai.err.limit'),
+            'failed'       => t('ai.err.failed'),
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+    return '<form class="ai-search" id="aiSearchForm" autocomplete="off">'
+        . '<input type="hidden" name="env" value="' . htmlspecialchars($envKey) . '">'
+        . '<input type="hidden" name="api" value="' . htmlspecialchars((string) $apiKey) . '">'
+        . '<input type="text" name="text" maxlength="' . AI_SEARCH_MAX_CHARS . '" placeholder="' . htmlspecialchars(t('ai.search_placeholder')) . '" aria-label="' . htmlspecialchars(t('ai.search_button')) . '">'
+        . '<button type="submit">✨ ' . htmlspecialchars(t('ai.search_button')) . '</button>'
+        . '<span class="ai-search-msg" id="aiSearchMsg" role="status" aria-live="polite"></span>'
+        . '<small class="ai-search-hint">' . htmlspecialchars(t('ai.search_hint')) . '</small>'
+        . '</form>' . "\n"
+        . '<script>window.AI_SEARCH_CONFIG = ' . $cfg . ';</script>' . "\n"
+        . '<script src="' . htmlspecialchars(assetUrl('ai-search.js')) . '"></script>' . "\n";
+}
+
+/**
  * Dialog + Script für das UID-Popup (Explorer und Inspect). Die Inhalte kommen
  * per fetch() von uid_info.php.
  */
@@ -2863,3 +2896,6 @@ function renderInfoIcon(string $key, bool $mobileOnly = false): string
 
 // UID-Aktionen (mapUidActionsHtml) liegen bei den Kartenfunktionen.
 require_once __DIR__ . '/map_data.php';
+
+// KI-Funktionen (aiEnabled, AI_SEARCH_MAX_CHARS) liegen in ai_client.php.
+require_once __DIR__ . '/ai_client.php';
