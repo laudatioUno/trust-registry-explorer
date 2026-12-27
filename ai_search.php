@@ -46,7 +46,7 @@ if ($envKey === null) {
     aiSearchReply(['ok' => false, 'error' => 'env']);
 }
 
-$res = aiComplete($config, 'search', aiSearchMessages($config, $text, $envKey, $apiKey), aiSearchSchema($config), 300);
+$res = aiComplete($config, 'search', aiSearchMessages($config, $text, $envKey, $apiKey), aiSearchSchema($config), 1500);
 if (!$res['ok']) {
     $err = (string) $res['error'];
     aiSearchReply(['ok' => false, 'error' => in_array($err, ['daily', 'visitor', 'disabled', 'db'], true) ? $err : 'upstream']);
