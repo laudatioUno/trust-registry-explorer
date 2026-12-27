@@ -154,17 +154,21 @@ function aiHttpRun(array $ai, array $messages, ?array $jsonSchema, int $maxToken
         return ['ok' => false, 'text' => null, 'data' => null, 'error' => 'HTTP ' . $code . ($msg !== '' ? ': ' . $msg : '')];
     }
 
-    // Textmodelle liefern result.response (String); bei JSON-Modus je nach Modell String oder Objekt.
-    $resp = $json['result']['response'] ?? null;
+    // Ältere Modelle liefern result.response (String, im JSON-Modus je nach Modell auch Objekt),
+    // neuere (z.B. GLM) im OpenAI-Stil result.choices[0].message.content.
+    $resp = $json['result']['response'] ?? ($json['result']['choices'][0]['message']['content'] ?? null);
     if (is_array($resp)) {
         return ['ok' => true, 'text' => null, 'data' => $resp, 'error' => null];
     }
     if (!is_string($resp) || trim($resp) === '') {
-        return ['ok' => false, 'text' => null, 'data' => null, 'error' => 'leere Antwort'];
+        // Denkende Modelle können das Token-Budget für interne Überlegungen aufbrauchen.
+        return ['ok' => false, 'text' => null, 'data' => null, 'error' => 'leere Antwort (max_tokens evtl. zu klein)'];
     }
     $data = null;
     if ($jsonSchema !== null) {
-        $data = json_decode($resp, true);
+        // Manche Modelle verpacken das JSON in einen Markdown-Codeblock.
+        $raw = trim((string) preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($resp)));
+        $data = json_decode($raw, true);
         if (!is_array($data)) {
             return ['ok' => false, 'text' => null, 'data' => null, 'error' => 'Antwort ist kein gültiges JSON'];
         }
