@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/i18n.php';
 require __DIR__ . '/functions.php';
 require_once __DIR__ . '/map_data.php';
+require_once __DIR__ . '/ai_client.php';
 require __DIR__ . '/result_view.php';
 $config = require __DIR__ . '/config.php';
 
@@ -235,6 +236,8 @@ if (!$defer) {
         </a>
     <?php endforeach; ?>
 </div>
+
+<?= renderAiSearch($config, $envKey, $apiKey) ?>
 
 <?php /* Ergebnisbereich. Liegt die Tabelle im Session-Cache, wird sie direkt
          gerendert. Sonst liefert die Seite nur das Skeleton; assets/result-loader.js

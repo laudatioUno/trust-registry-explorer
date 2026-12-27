@@ -33,6 +33,7 @@
         <file name="uid_info.php"/>
         <file name="ai_client.php"/>
         <file name="ai_check.php"/>
+        <file name="ai_search.php"/>
         <file name="map.php"/>
     </projectFiles>
 </psalm>
