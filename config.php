@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.23',
+    'version'  => '1.2.24',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -255,7 +255,7 @@ $config = [
     // KI-Unterstützung (Cloudflare Workers AI). Standardmässig AUS. Aktivieren
     // und Zugangsdaten gehören in storage/config.local.php (nicht ins
     // Repository), z.B.:
-    //   'ai' => ['enabled' => true, 'account_id' => '…', 'api_token' => '…']
+    //   'ai' => ['enabled' => true, 'account_id' => '…', 'api_token' => '…', 'model' => '@cf/…']
     // Die KI formuliert nur Text und übersetzt Suchanfragen in bestehende
     // Filter; Status und Prüfungen bleiben normaler Code. Ohne Konto-ID und
     // Token bleibt die Funktion aus.
@@ -263,7 +263,7 @@ $config = [
         'enabled'      => false,
         'account_id'   => '',
         'api_token'    => '',
-        'model'        => '@cf/meta/llama-3.1-8b-instruct',
+        'model'        => '@cf/zai-org/glm-4.7-flash',    // Modell-ID aus dem Cloudflare-Katalog; für die Suche muss das Modell den JSON-Modus unterstützen
         'api_base'     => 'https://api.cloudflare.com',
         'timeout'      => 30,
         'daily_limit'  => 200,   // KI-Aufrufe pro Tag insgesamt (Cache-Treffer zählen nicht)
