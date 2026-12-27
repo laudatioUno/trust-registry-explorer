@@ -31,6 +31,8 @@
         <file name="result_view.php"/>
         <file name="map_data.php"/>
         <file name="uid_info.php"/>
+        <file name="ai_client.php"/>
+        <file name="ai_check.php"/>
         <file name="map.php"/>
     </projectFiles>
 </psalm>

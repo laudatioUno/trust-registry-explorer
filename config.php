@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.22',
+    'version'  => '1.2.23',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -250,6 +250,25 @@ $config = [
         // Kartenkacheln (OpenStreetMap) und Attribution.
         'tile_url'          => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         'tile_attribution'  => '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    ],
+
+    // KI-Unterstützung (Cloudflare Workers AI). Standardmässig AUS. Aktivieren
+    // und Zugangsdaten gehören in storage/config.local.php (nicht ins
+    // Repository), z.B.:
+    //   'ai' => ['enabled' => true, 'account_id' => '…', 'api_token' => '…']
+    // Die KI formuliert nur Text und übersetzt Suchanfragen in bestehende
+    // Filter; Status und Prüfungen bleiben normaler Code. Ohne Konto-ID und
+    // Token bleibt die Funktion aus.
+    'ai' => [
+        'enabled'      => false,
+        'account_id'   => '',
+        'api_token'    => '',
+        'model'        => '@cf/meta/llama-3.1-8b-instruct',
+        'api_base'     => 'https://api.cloudflare.com',
+        'timeout'      => 30,
+        'daily_limit'  => 200,   // KI-Aufrufe pro Tag insgesamt (Cache-Treffer zählen nicht)
+        'per_ip_limit' => 20,    // KI-Aufrufe pro Besucher und Stunde
+        'cache_days'   => 30,    // Aufbewahrung gecachter Antworten
     ],
 
     // History-Feature: Ablage der nächtlich per Cronjob (collect.php)
