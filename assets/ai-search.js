@@ -31,7 +31,8 @@
                     return;
                 }
                 var key = res && res.error;
-                say(t[key] || t.failed, true);
+                var detail = res && typeof res.detail === 'string' && res.detail !== '' ? ' (' + res.detail + ')' : '';
+                say((t[key] || t.failed) + detail, true);
                 btn.disabled = false;
             })
             .catch(function () { say(t.failed, true); btn.disabled = false; });
