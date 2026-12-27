@@ -27,7 +27,7 @@ if ($ai === null) {
 $res = aiComplete($config, 'check', [
     ['role' => 'system', 'content' => 'Antworte nur mit dem Wort OK.'],
     ['role' => 'user', 'content' => 'Verbindungstest'],
-], null, 256);
+], null, 1024);
 
 echo json_encode([
     'enabled' => true,
