@@ -177,6 +177,23 @@ function aiHttpRun(array $ai, array $messages, ?array $jsonSchema, int $maxToken
 }
 
 /**
+ * Löst das erste JSON-Objekt aus einem Antworttext (auch mit Code-Block oder
+ * Text drumherum). Null, wenn keines gefunden wird.
+ *
+ * @return array<array-key, mixed>|null
+ */
+function aiExtractJsonObject(string $text): ?array
+{
+    $start = strpos($text, '{');
+    $end = strrpos($text, '}');
+    if ($start === false || $end === false || $end <= $start) {
+        return null;
+    }
+    $data = json_decode(substr($text, $start, $end - $start + 1), true);
+    return is_array($data) ? $data : null;
+}
+
+/**
  * Reduziert eine (externe) Fehlermeldung auf harmlose Zeichen und kürzt sie,
  * damit sie ohne Bedenken in einer Diagnose-Ausgabe erscheinen darf.
  *
@@ -245,6 +262,19 @@ function aiComplete(array $config, string $fn, array $messages, ?array $jsonSche
     $pdo->prepare('INSERT INTO ai_calls (ts, ip_hash) VALUES (?, ?)')->execute([$now, $visitor]);
 
     $res = aiHttpRun($ai, $messages, $jsonSchema, $maxTokens);
+    if (!$res['ok'] && $jsonSchema !== null) {
+        // Unterstützt das Modell den JSON-Modus nicht (oder erfüllt es ihn nicht), noch
+        // einmal ohne Schema fragen und das JSON aus dem Text lösen.
+        $plain = $messages;
+        $plain[0]['content'] .= "\n\nAntworte ausschliesslich mit einem einzelnen JSON-Objekt, ohne weiteren Text.";
+        $retry = aiHttpRun($ai, $plain, null, $maxTokens);
+        if ($retry['ok'] && $retry['text'] !== null) {
+            $obj = aiExtractJsonObject($retry['text']);
+            $res = $obj !== null
+                ? ['ok' => true, 'text' => $retry['text'], 'data' => $obj, 'error' => null]
+                : ['ok' => false, 'text' => null, 'data' => null, 'error' => ($res['error'] ?? 'Fehler') . ' / Antwort ohne JSON'];
+        }
+    }
     if (!$res['ok']) {
         return $fail($res['error'] ?? 'unbekannter Fehler');
     }

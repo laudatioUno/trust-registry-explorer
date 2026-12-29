@@ -49,7 +49,13 @@ if ($envKey === null) {
 $res = aiComplete($config, 'search', aiSearchMessages($config, $text, $envKey, $apiKey), aiSearchSchema($config), 1500);
 if (!$res['ok']) {
     $err = (string) $res['error'];
-    aiSearchReply(['ok' => false, 'error' => in_array($err, ['daily', 'visitor', 'disabled', 'db'], true) ? $err : 'upstream']);
+    if (in_array($err, ['daily', 'visitor', 'disabled', 'db'], true)) {
+        aiSearchReply(['ok' => false, 'error' => $err]);
+    }
+    // Technischer Fehler: Grund ins Server-Log und (bereinigt) in die Antwort,
+    // damit er im Browser sichtbar ist (z.B. "HTTP 400: JSON Mode couldn't be met").
+    error_log('ai_search: ' . $err);
+    aiSearchReply(['ok' => false, 'error' => 'upstream', 'detail' => aiSafeMessage($err)]);
 }
 
 $data = is_array($res['data']) ? $res['data'] : null;
