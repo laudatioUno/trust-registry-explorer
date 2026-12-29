@@ -14,6 +14,11 @@ return [
     'de' => [
         // Navigation / Header
         'nav.theme_toggle_aria' => 'Theme wechseln',
+        'season.ny.days' => 'Noch %d Tage bis %d',
+        'season.ny.day1' => 'Noch 1 Tag bis %d',
+        'season.ny.tonight' => 'Heute Nacht: %d!',
+        'season.ny.happy' => 'Frohes neues Jahr %d!',
+        'season.ny.click' => 'Klick für ein Feuerwerk',
         'nav.lang_toggle_aria'  => 'Sprache wechseln',
         'nav.map'               => 'Karte',
         'nav.inspect' => 'Inspect',
@@ -324,6 +329,11 @@ return [
 
     'en' => [
         'nav.theme_toggle_aria' => 'Switch theme',
+        'season.ny.days' => '%d days until %d',
+        'season.ny.day1' => '1 day until %d',
+        'season.ny.tonight' => 'Tonight: %d!',
+        'season.ny.happy' => 'Happy New Year %d!',
+        'season.ny.click' => 'Click for fireworks',
         'nav.lang_toggle_aria'  => 'Switch language',
         'nav.map'               => 'Map',
         'nav.inspect' => 'Inspect',
@@ -623,6 +633,11 @@ return [
 
     'fr' => [
         'nav.theme_toggle_aria' => 'Changer de thème',
+        'season.ny.days' => 'Plus que %d jours avant %d',
+        'season.ny.day1' => "Plus qu'un jour avant %d",
+        'season.ny.tonight' => 'Ce soir : %d !',
+        'season.ny.happy' => 'Bonne année %d !',
+        'season.ny.click' => "Cliquez pour un feu d'artifice",
         'nav.lang_toggle_aria'  => 'Changer de langue',
         'nav.map'               => 'Carte',
         'nav.inspect' => 'Inspect',

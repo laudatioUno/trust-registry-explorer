@@ -2664,18 +2664,24 @@ function renderPageHeader(array $config, string $active): string
     $lang = static function (string $code): string {
         return '<a href="' . htmlspecialchars(langSwitchUrl($code)) . '" class="lang-btn' . (currentLang() === $code ? ' active' : '') . '">' . strtoupper($code) . '</a>';
     };
+    $seasonChip = renderSeasonalChip($config);
+    $logoWrapOpen = $seasonChip !== '' ? '<span class="logo-wrap">' : '';
+    $logoWrapClose = $seasonChip !== '' ? seasonalLogoSparks() . '</span>' : '';
+    $brandOpen = $seasonChip !== '' ? '<div class="brand-group">' : '';
+    $brandClose = $seasonChip !== '' ? '</div>' : '';
     return '<div class="page-header">
-    <a class="brand" href="index.php" aria-label="Swiyu Trust Registry Explorer">
-        <svg class="tre-logo" width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
+    ' . $brandOpen . '<a class="brand" href="index.php" aria-label="Swiyu Trust Registry Explorer">
+        ' . $logoWrapOpen . '<svg class="tre-logo" width="28" height="28" viewBox="0 0 100 100" aria-hidden="true">
             <rect class="tre-bar" x="12" y="14" width="76" height="16" rx="6"></rect>
             <rect class="tre-bar" x="12" y="40" width="76" height="16" rx="6"></rect>
             <rect class="tre-bar" x="12" y="66" width="48" height="16" rx="6"></rect>
             <circle class="tre-seal" cx="76" cy="74" r="20"></circle>
             <path class="tre-check" d="M67 74 L74 81 L87 66" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path>
-        </svg>
+        </svg>' . $logoWrapClose . '
         <h1>Swiyu Trust Registry Explorer</h1>
         ' . renderPreviewBadge() . '
     </a>
+    ' . $seasonChip . $brandClose . '
     <div class="top-nav">
         ' . $item('explorer', 'index.php', t('nav.explorer')) . '
         ' . $item('inspect', 'inspect.php', t('nav.inspect')) . '
@@ -2863,3 +2869,6 @@ function renderInfoIcon(string $key, bool $mobileOnly = false): string
 
 // UID-Aktionen (mapUidActionsHtml) liegen bei den Kartenfunktionen.
 require_once __DIR__ . '/map_data.php';
+
+// Saisonales Gimmick im Seitenkopf (renderSeasonalChip) liegt in seasonal.php.
+require_once __DIR__ . '/seasonal.php';
