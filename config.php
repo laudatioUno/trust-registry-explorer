@@ -30,7 +30,7 @@ $config = [
     // und von der GitHub-Action .github/workflows/release.yml gelesen: ändert
     // sich dieser Wert auf main, entsteht automatisch Tag + Release (+ ZIP).
     // Nur im Release-PR anpassen.
-    'version'  => '1.2.24',
+    'version'  => '1.2.25',
     'repo_url' => 'https://github.com/laudatioUno/trust-registry-explorer',
 
     // base_url:          Trust Registry (idTS, ncTLS, ... Trust Statements)
@@ -251,6 +251,9 @@ $config = [
         'tile_url'          => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         'tile_attribution'  => '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     ],
+
+    // Saisonales Gimmick im Seitenkopf (Neujahr): 'auto' | 'off' | 'newyear' (immer, zum Testen).
+    'seasonal' => 'auto',
 
     // KI-Unterstützung (Cloudflare Workers AI). Standardmässig AUS. Aktivieren
     // und Zugangsdaten gehören in storage/config.local.php (nicht ins
